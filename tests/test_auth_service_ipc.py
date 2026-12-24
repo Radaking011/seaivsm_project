@@ -51,7 +51,9 @@ from src.auth_ipc import (
     validate_ipc_request,
 )
 import src.auth_service_win as auth_service_win
-from src.auth_service_win import SE_AI_VSM_AuthService, build_verified_service_runtime
+from src.auth_service_win import build_verified_service_runtime
+if os.name == "nt":
+    from src.auth_service_win import SE_AI_VSM_AuthService
 from src.config import (
     APP_USER_PRINCIPALS_ENV_VAR,
     AUTH_DB_ENV_VAR,
@@ -586,7 +588,8 @@ class TestIPCClientAndBootstrapSecurity(unittest.TestCase):
 
             st.session_state["_auth_session_token"] = "stale-token"
             st.session_state["analysis_results"] = object()
-            with patch.object(dash, "render_service_unavailable_screen") as mock_unavail, \
+            with patch.object(AuthService, "portable", side_effect=AssertionError("unexpected fallback")), \
+                 patch.object(dash, "render_service_unavailable_screen") as mock_unavail, \
                  patch.object(dash, "render_first_run_setup_screen") as mock_setup, \
                  patch.object(dash, "render_overview_tab") as mock_overview:
                 dash.render_dashboard()
@@ -889,6 +892,7 @@ class TestWPB11SecurityAndDeploymentRemediation(unittest.TestCase):
             with self.assertRaises(StorageSecurityError):
                 resolve_strict_service_sid("NT SERVICE\\SE_AI_VSM_Auth")
 
+    @unittest.skipUnless(os.name == "nt", "Windows service host requires Windows")
     def test_16_service_lifecycle_reports_start_pending_then_nonzero_stopped_on_failure(self) -> None:
         """MOCKED SCM FRAMEWORK: SvcRun reports START_PENDING before verification and non-zero STOPPED on failure."""
         import win32service
@@ -1769,6 +1773,7 @@ class TestWPB11SecurityAndDeploymentRemediation(unittest.TestCase):
                     service_account=r"DESKTOP\alice",
                 )
 
+    @unittest.skipUnless(os.name == "nt", "Windows service host requires Windows")
     def test_29_svc_stop_reports_wait_hint_10000ms(self) -> None:
         """SERVICE LIFECYCLE: SvcStop sets explicit waitHint=10000 while reporting SERVICE_STOP_PENDING."""
         import win32service

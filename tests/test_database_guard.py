@@ -422,5 +422,30 @@ class TestIngestionRetry(unittest.TestCase):
         self.assertEqual(raised_err.orig.sqlstate, "40P01")
 
 
+class PortableConfigurationTests(unittest.TestCase):
+    def test_backend_selection(self):
+        from src import config as c
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(c.get_auth_mode(), "service")
+            os.environ[c.AUTH_DB_ENV_VAR] = "test.db"
+            self.assertEqual(c.get_auth_mode(), "direct")
+            os.environ[c.AUTH_MODE_ENV_VAR] = "service"
+            self.assertEqual(c.get_auth_mode(), "service")
+            with self.assertRaises(c.RuntimeConfigError):
+                c.validate_portable_config()
+            with patch.object(c, "resolve_service_external_env_paths",
+                              side_effect=c.RuntimeConfigError("protected")):
+                with self.assertRaisesRegex(c.RuntimeConfigError, "protected"):
+                    c.resolve_runtime_env_path()
+            os.environ[c.AUTH_MODE_ENV_VAR] = "portable"
+            with self.assertRaises(c.RuntimeConfigError):
+                c.get_auth_mode()
+            del os.environ[c.AUTH_DB_ENV_VAR]
+            self.assertEqual(c.get_auth_mode(), "portable")
+            os.environ[c.AUTH_PIPE_ENV_VAR] = "managed"
+            with self.assertRaises(c.RuntimeConfigError):
+                c.get_auth_mode()
+
+
 if __name__ == "__main__":
     unittest.main()

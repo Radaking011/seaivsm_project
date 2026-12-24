@@ -650,5 +650,63 @@ LOT-99,Milling,2026-01-01 08:00,2026-01-01 08:45
                         pass
 
 
+class PortableDashboardTests(unittest.TestCase):
+    def test_session_boundaries(self):
+        import os
+        import tempfile
+        from contextlib import closing
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        from streamlit.testing.v1 import AppTest
+        from src.auth import AuthService
+
+        with tempfile.TemporaryDirectory() as temp, \
+                patch.dict(os.environ, {"SE_AI_VSM_AUTH_MODE": "portable"}), \
+                patch("src.auth.get_default_auth_dir", return_value=Path(temp)) as root:
+            app = AppTest.from_file(str(PROJECT_DIR / "app.py"), default_timeout=20)
+            app.run()
+            self.assertTrue(app.error)
+            self.assertFalse(app.text_input)
+            with closing(AuthService.portable(create=True)) as service:
+                app.run()
+                self.assertFalse(app.text_input)
+                service.create_initial_admin("owner", "Strong#Test123", "Strong#Test123")
+
+            def login():
+                app.run()
+                app.text_input(key="login_username").input("owner")
+                app.text_input(key="login_password").input("Strong#Test123")
+                app.button(key="btn_sign_in").click().run()
+                self.assertFalse(app.exception)
+                self.assertIn("_auth_session_token", app.session_state)
+                app.session_state["analysis_results"] = "sensitive"
+
+            def check_cleared():
+                self.assertFalse(app.exception)
+                self.assertNotIn("_auth_session_token", app.session_state)
+                self.assertNotIn("analysis_results", app.session_state)
+
+            login()
+            app.button(key="btn_sign_out").click().run()
+            check_cleared()
+            login()
+            later = datetime.now(timezone.utc) + timedelta(days=1)
+            with patch.object(AuthService, "_now", return_value=later):
+                app.run()
+            check_cleared()
+            login()
+            root.return_value = Path(temp) / "another"
+            with closing(AuthService.portable(create=True)) as other:
+                other.create_initial_admin("owner", "Strong#Test123", "Strong#Test123")
+            app.run()
+            check_cleared()
+            login()
+            other.db_path.unlink()
+            app.run()
+            check_cleared()
+            self.assertTrue(app.error)
+            self.assertFalse(other.db_path.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

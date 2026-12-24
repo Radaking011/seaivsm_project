@@ -33,6 +33,7 @@ from typing import Any, Callable, Dict, List, Optional, TypeVar
 from src.config import (
     DEFAULT_AUTH_SESSION_MAX_AGE_SECONDS,
     get_auth_db_path,
+    get_default_auth_dir,
     get_auth_idle_timeout_seconds,
 )
 
@@ -315,7 +316,9 @@ def validate_password_strength(
     if not isinstance(password, str) or len(password) == 0:
         raise PasswordPolicyError("Password cannot be empty.")
     if confirm_password is not None:
-        if not isinstance(confirm_password, str) or not hmac.compare_digest(password, confirm_password):
+        if not isinstance(confirm_password, str) or not hmac.compare_digest(
+            password.encode("utf-8"), confirm_password.encode("utf-8")
+        ):
             raise PasswordPolicyError("Password and confirmation do not match.")
     if len(password) < MIN_PASSWORD_LENGTH:
         raise PasswordPolicyError(
@@ -845,6 +848,25 @@ class BoundedKDFExecutor:
 class AuthService:
     """Offline SQLite-backed multi-user authentication & RBAC service."""
 
+    @classmethod
+    def portable(cls, *, create: bool = False) -> "AuthService":
+        """Reserve a private directory exactly once, never recreate a lost store."""
+        directory = get_default_auth_dir() / "portable"
+        path = directory / "auth.db"
+        if create:
+            directory.mkdir(mode=0o700, parents=True, exist_ok=False)
+            if not apply_restrictive_directory_permissions(directory)["applied"]:
+                raise StorageSecurityError("Could not secure portable directory.")
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        if directory.is_symlink() or path.is_symlink() or not path.is_file():
+            raise StorageSecurityError("Portable database unavailable.")
+        if os.name != "nt" and any(
+            item.stat().st_uid != os.getuid() or item.stat().st_mode & 0o077
+            for item in (directory, path)
+        ):
+            raise StorageSecurityError("Portable storage must be private.")
+        return cls(path, existing_only=True, initialize_empty=create)
+
     def __init__(
         self,
         db_path: Optional[Path] = None,
@@ -856,11 +878,15 @@ class AuthService:
         max_lockout_seconds: int = 900,
         attempt_window_seconds: int = 900,
         restrict_dir_permissions: Optional[bool] = None,
+        existing_only: bool = False,
+        initialize_empty: bool = False,
         now_fn: Optional[Callable[[], datetime]] = None,
         kdf_max_workers: int = DEFAULT_KDF_WORKERS,
         kdf_queue_capacity: int = DEFAULT_KDF_QUEUE_CAPACITY,
         kdf_wait_timeout_seconds: float = DEFAULT_KDF_WAIT_TIMEOUT_SECONDS,
     ) -> None:
+        self._existing_only = existing_only
+        self._initialize_empty = initialize_empty
         self.db_path = Path(db_path).resolve() if db_path is not None else get_auth_db_path()
         self.idle_timeout_seconds = (
             int(idle_timeout_seconds)
@@ -879,7 +905,8 @@ class AuthService:
             # avoiding altering ACLs on shared system directories (e.g., Temp).
             restrict_dir_permissions = self.db_path.parent.name.lower() == "se-ai-vsm"
 
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        if not existing_only:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
         if restrict_dir_permissions:
             self.permission_status = apply_restrictive_directory_permissions(self.db_path.parent)
         else:
@@ -924,7 +951,8 @@ class AuthService:
         )
         busy_ms = 5000 if timeout_seconds is None else max(1, int(connect_timeout * 1000))
         conn = sqlite3.connect(
-            str(self.db_path),
+            self.db_path.as_uri() + "?mode=rw" if self._existing_only else str(self.db_path),
+            uri=self._existing_only,
             timeout=connect_timeout,
             isolation_level=None,
             check_same_thread=False,
@@ -1350,6 +1378,13 @@ class AuthService:
         conn = self._connect()
         in_tx = False
         try:
+            if self._existing_only and not self._initialize_empty:
+                tables = {row[0] for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                )}
+                self._validate_schema_migrations_metadata(conn)
+                self._validate_v2_schema_objects(conn, tables)
+                return
             conn.execute("PRAGMA journal_mode = WAL;")
             conn.execute("BEGIN IMMEDIATE;")
             in_tx = True

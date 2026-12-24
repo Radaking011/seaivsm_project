@@ -1,0 +1,21 @@
+[project]
+name = "seaivsm-project"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "tushar7058", email = "tusharkale816@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "pydantic>=2.14.4",
+    "sqlalchemy>=2.1.10",
+    "streamlit>=1.69.0",
+]
+
+[project.scripts]
+seaivsm-project = "seaivsm_project:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"

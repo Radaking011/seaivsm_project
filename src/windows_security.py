@@ -17,14 +17,16 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from src.auth import PipeSecurityError, StorageSecurityError
 from src.config import APP_USER_PRINCIPALS_ENV_VAR
 
-if os.name == "nt":
+try:
+    if os.name != "nt":
+        raise ImportError
     import ntsecuritycon
     import pywintypes
     import win32con
     import win32file
     import win32pipe
     import win32security
-else:  # pragma: no cover - non-Windows placeholder types
+except ImportError:  # pragma: no cover - non-Windows placeholder types
     ntsecuritycon = None  # type: ignore[assignment]
     pywintypes = None  # type: ignore[assignment]
     win32con = None  # type: ignore[assignment]
@@ -72,7 +74,7 @@ DEFAULT_AUTH_SERVICE_ACCOUNT = "NT SERVICE\\SE_AI_VSM_Auth"
 # and FILE_GENERIC_WRITE includes FILE_APPEND_DATA! Never grant clients FILE_GENERIC_WRITE
 # or FILE_CREATE_PIPE_INSTANCE.
 FILE_CREATE_PIPE_INSTANCE_BIT = 0x00000004
-if os.name == "nt":
+if ntsecuritycon is not None and win32security is not None:
     CLIENT_PIPE_ACCESS_MASK = (
         ntsecuritycon.FILE_READ_DATA
         | ntsecuritycon.FILE_WRITE_DATA

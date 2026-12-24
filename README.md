@@ -6,21 +6,56 @@ manufacturing.
 
 ## Requirements
 - Python 3.10 or newer (Python 3.11 recommended)
-- Windows 11
+- Windows, macOS or Linux for portable authentication
 - 16 GB RAM is sufficient; no GPU is required for this milestone.
 
-## Setup (PowerShell)
+## Installation
+
+In a Python 3.11 virtual environment run `python -m pip install -r requirements.txt` for portable use.
+On minimal Debian Linux images, install the OpenCV runtime libraries with
+`apt-get update && apt-get install -y libgl1 libglib2.0-0 libxcb1` before launching the dashboard.
+
+Managed Windows installations require `python -m pip install -r requirements-windows.txt`.
+
+### Portable dashboard on Windows, macOS and Linux
+
+From the project directory with the virtual environment active, run setup once in an interactive terminal.
+Choose an administrator username and enter the same password twice (at least 12 characters).
+Then use the run command on each launch.
+
+```sh
+python portable.py setup
+python portable.py run
+```
+
+Open the local address printed by Streamlit. The dashboard listens on 127.0.0.1.
+Use a trusted, private OS account. Anyone controlling that account controls the offline store.
+Portable accounts are separate from Windows service accounts. Keep managed installations on the service.
+Run in a shell without managed authentication settings or custom authentication paths.
+
+#### Recovery and rollback
+
+The private store is in `SE-AI-VSM/portable` under Windows LocalAppData or
+`$XDG_DATA_HOME` (default `~/.local/share`) on macOS and Linux.
+If login stops working, check the OS account, data location and private permissions.
+Stop the dashboard before backing up or restoring the entire portable directory including SQLite sidecars.
+Never replace an existing store with a fresh setup. If first setup was interrupted before any account
+existed, preserve the incomplete directory by renaming it and repeat setup.
+For rollback, stop the launcher, retain a private backup and restore the previous release and launch
+configuration. Managed service accounts remain separate.
+
+### Managed Windows setup (PowerShell)
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements-windows.txt
 ```
 
 ## Running the Application
 
 ### 1. Interactive Web Dashboard (Streamlit)
-Launch the interactive manufacturing analytics interface:
+For portable use follow the commands above. For a configured Windows authentication service use:
 ```powershell
 streamlit run app.py
 ```

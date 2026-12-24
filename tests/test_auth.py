@@ -2062,5 +2062,47 @@ class TestPasswordHistoryAndBoundedKDF(unittest.TestCase):
         self.assertEqual(svc.authenticate("midfail.admin", NEW_USER_PW).user.user_id, admin.user_id)
 
 
+class PortableStorageTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.enter_patch = patch("src.auth.get_default_auth_dir", return_value=self.root)
+        self.enter_patch.start()
+        self.addCleanup(self.enter_patch.stop)
+
+    def test_exclusive_setup(self):
+        def enroll(_):
+            try:
+                svc = AuthService.portable(create=True)
+            except FileExistsError:
+                return False
+            try:
+                svc.create_initial_admin("owner", "Strong#Test123", "Strong#Test123")
+                if os.name != "nt":
+                    self.assertEqual(svc.db_path.parent.stat().st_mode & 0o777, 0o700)
+                return True
+            finally:
+                svc.close()
+        with ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sum(pool.map(enroll, range(2))), 1)
+        self.assertFalse(enroll(0))
+        with contextlib.closing(AuthService.portable()) as svc:
+            self.assertTrue(svc.has_any_admin())
+
+    def test_missing_and_corrupt(self):
+        with self.assertRaises(StorageSecurityError):
+            AuthService.portable()
+        with contextlib.closing(AuthService.portable(create=True)) as svc:
+            svc.db_path.unlink()
+            with self.assertRaises(sqlite3.Error):
+                svc.has_any_admin()
+            self.assertFalse(svc.db_path.exists())
+            svc.db_path.write_bytes(b"invalid database" * 10)
+            svc.db_path.chmod(0o600)
+            with self.assertRaises(StorageSecurityError):
+                AuthService.portable()
+
+
 if __name__ == "__main__":
     unittest.main()

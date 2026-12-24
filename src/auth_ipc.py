@@ -42,14 +42,16 @@ from src.windows_security import (
     get_current_process_user_sid_str,
 )
 
-if os.name == "nt":
+try:
+    if os.name != "nt":
+        raise ImportError
     import ntsecuritycon
     import pywintypes
     import win32con
     import win32event
     import win32file
     import win32pipe
-else:  # pragma: no cover
+except ImportError:  # pragma: no cover
     ntsecuritycon = None  # type: ignore[assignment]
     pywintypes = None  # type: ignore[assignment]
     win32con = None  # type: ignore[assignment]

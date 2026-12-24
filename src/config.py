@@ -229,9 +229,20 @@ def get_auth_pipe_name() -> str:
     return configured if configured else AUTH_PIPE_NAME
 
 
+def validate_portable_config() -> None:
+    mode = os.environ.get(AUTH_MODE_ENV_VAR, "").strip().lower()
+    overrides = (AUTH_DB_ENV_VAR, AUTH_PIPE_ENV_VAR, AUTH_SERVICE_AUTH_DIR_ENV_VAR,
+                 AUTH_BOOTSTRAP_DIR_ENV_VAR)
+    if mode not in ("", "portable") or any(os.environ.get(k, "").strip() for k in overrides):
+        raise RuntimeConfigError("Portable authentication conflicts with existing authentication settings.")
+
+
 def get_auth_mode() -> str:
-    """Return active auth client mode ('service' default, or explicit 'direct' for isolated tests)."""
+    """Return active auth client mode (managed service by default)."""
     explicit_mode = os.environ.get(AUTH_MODE_ENV_VAR, "").strip().lower()
+    if explicit_mode == "portable":
+        validate_portable_config()
+        return explicit_mode
     if explicit_mode in ("service", "direct"):
         return explicit_mode
     if os.environ.get(AUTH_DB_ENV_VAR, "").strip():

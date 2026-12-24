@@ -21,3 +21,4 @@ outputs/*
 *.sqlite3
 runtime_diagnostic_*.txt
 reports/
+openspec/

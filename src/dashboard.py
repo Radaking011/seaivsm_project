@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import io
 import math
+import os
+import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -16,9 +18,10 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from src.config import PROJECT_ROOT, get_auth_mode, get_auth_pipe_name
+from src.config import PROJECT_ROOT, RuntimeConfigError, get_auth_mode, get_auth_pipe_name
 from src.auth import (
     AuthError,
+    StorageSecurityError,
     AuthService,
     AuthServiceUnavailableError,
     AuthenticatedSession,
@@ -1459,8 +1462,11 @@ _LOGIN_FORM_INPUT_KEYS = (
 
 
 def _get_auth_service() -> Union[AuthService, NamedPipeAuthClient]:
-    """Return the Named Pipe auth client (default) or explicit direct test AuthService."""
-    if get_auth_mode() == "direct":
+    """Select the configured store without retrying through another backend."""
+    mode = get_auth_mode()
+    if mode == "portable":
+        return AuthService.portable()
+    if mode == "direct":
         return AuthService()
     return NamedPipeAuthClient(pipe_name=get_auth_pipe_name())
 
@@ -1530,6 +1536,10 @@ def render_service_unavailable_screen(detail: Optional[str] = None) -> None:
             detail
             or "The local SE-AI-VSM authentication service is not running or unreachable."
         )
+        if os.name != "nt":
+            st.info("For a local installation run python portable.py setup once, then "
+                    "python portable.py run. Managed accounts require the Windows service.")
+            return
         st.info(
             "Access is blocked (fail-closed) to protect multi-user credentials and audit integrity. "
             "Ask a Windows Administrator to install and start the `SE_AI_VSM_Auth` Windows service "
@@ -1884,7 +1894,47 @@ def render_dashboard() -> None:
     """Top-level Streamlit dashboard coordinator enforcing offline authentication."""
     render_header()
 
-    auth_service = _get_auth_service()
+    try:
+        mode = get_auth_mode()
+    except RuntimeConfigError:
+        _block_portable_access()
+        return
+    if mode != "portable":
+        if st.session_state.pop("_portable_store", None) is not None:
+            _clear_auth_state()
+        _render_dashboard(_get_auth_service())
+        return
+
+    try:
+        service = _get_auth_service()
+        try:
+            path = service.db_path
+            info = path.stat()
+            identity = (str(path), info.st_dev, info.st_ino)
+            if st.session_state.get("_portable_store") != identity:
+                _clear_auth_state()
+            st.session_state["_portable_store"] = identity
+            _render_dashboard(service)
+        finally:
+            service.close()
+    except (StorageSecurityError, sqlite3.Error, OSError):
+        _block_portable_access()
+
+
+def _clear_auth_state() -> None:
+    st.session_state.pop(_AUTH_TOKEN_KEY, None)
+    st.session_state.pop(_AUTH_NOTICE_KEY, None)
+    _clear_sensitive_user_state(include_passwords=True, include_login_inputs=True)
+
+
+def _block_portable_access() -> None:
+    _clear_auth_state()
+    st.error("Portable authentication unavailable. Check your account directory and settings.")
+    st.info("For first use run python portable.py setup in a terminal. "
+            "For existing accounts follow README recovery instructions.")
+
+
+def _render_dashboard(auth_service: Union[AuthService, NamedPipeAuthClient]) -> None:
     try:
         has_admin = auth_service.has_any_admin()
     except AuthServiceUnavailableError as err:
@@ -1894,6 +1944,9 @@ def render_dashboard() -> None:
         return
 
     if not has_admin:
+        if get_auth_mode() == "portable":
+            _block_portable_access()
+            return
         st.session_state.pop(_AUTH_TOKEN_KEY, None)
         _clear_sensitive_user_state(
             include_passwords=True,
