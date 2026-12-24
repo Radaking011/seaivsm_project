@@ -1,0 +1,6 @@
+case_id,activity,start_time,end_time,duration_minutes,product_family,machine_id,customer_spec_verified,setup_verified,standard_quality_gate,protective_packaging,store_issue_verified,dispatch_verified,data_provenance
+ORD-SS-01,Material Issue,2026-02-06 08:00:00,2026-02-06 08:20:00,20.0,Custom_Gears,STORE-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-SS-01,Gear Hobbing,2026-02-06 08:35:00,2026-02-06 09:35:00,60.0,Custom_Gears,HOB-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-SS-01,Deburring,2026-02-06 09:45:00,2026-02-06 10:05:00,20.0,Custom_Gears,BENCH-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-SS-01,Inspection,2026-02-06 10:15:00,2026-02-06 10:45:00,30.0,Custom_Gears,CMM-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-SS-01,Dispatch,2026-02-06 11:00:00,2026-02-06 11:20:00,20.0,Custom_Gears,DOCK-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK

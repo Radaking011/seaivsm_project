@@ -1,0 +1,138 @@
+{
+  "01_sequential_manufacturing": {
+    "provenance": "SYNTHETIC RESEARCH BENCHMARK",
+    "description": "7-step sequential transmission shaft manufacturing order with verified metadata.",
+    "expected_metrics": {
+      "lead_time_minutes": 230.0,
+      "active_processing_minutes": 155.0,
+      "waiting_time_minutes": 75.0,
+      "va_minutes": 75.0,
+      "nnva_minutes": 80.0,
+      "nva_minutes": 0.0,
+      "unknown_minutes": 0.0,
+      "pce_pct": 32.61,
+      "pce_eligible": true,
+      "process_count": 7,
+      "canonical_sequence": [
+        "Material Issue",
+        "CNC Turning",
+        "Deburring",
+        "Induction Hardening",
+        "Quality Inspection",
+        "Packing",
+        "Dispatch"
+      ],
+      "primary_bottleneck": "CNC Turning",
+      "primary_bottleneck_duration": 45.0
+    }
+  },
+  "02_multifamily_divergent_routes": {
+    "provenance": "SYNTHETIC RESEARCH BENCHMARK",
+    "description": "Multi-family dataset containing Shafts (5 steps) and Brackets (6 steps) with distinct routings.",
+    "expected_metrics": {
+      "is_divergent": true,
+      "routing_type": "DIVERGENT_MULTI_FAMILY_ROUTING",
+      "families": {
+        "Shafts": [
+          "Material Issue",
+          "CNC Turning",
+          "Cylindrical Grinding",
+          "Quality Inspection",
+          "Dispatch"
+        ],
+        "Brackets": [
+          "Material Issue",
+          "Laser Cutting",
+          "Press Brake Bending",
+          "Powder Coating",
+          "Packing",
+          "Dispatch"
+        ]
+      }
+    }
+  },
+  "03_parallel_overlapping_operations": {
+    "provenance": "SYNTHETIC RESEARCH BENCHMARK",
+    "description": "Subassembly operations occurring in parallel (Body: 08:30-09:30, Actuator: 08:45-09:45).",
+    "expected_metrics": {
+      "lead_time_minutes": 240.0,
+      "active_processing_minutes": 180.0,
+      "blind_sum_processing_minutes": 225.0,
+      "waiting_time_minutes": 60.0,
+      "overlap_duration_minutes": 45.0,
+      "cluster_interval_union_minutes": 75.0,
+      "cluster_blind_sum_minutes": 120.0,
+      "has_overlapping_events": true,
+      "event_intervals": {
+        "Material Issue": [15.0, "08:00", "08:15"],
+        "Subassembly Body": [60.0, "08:30", "09:30"],
+        "Subassembly Actuator": [60.0, "08:45", "09:45"],
+        "Final Integration": [40.0, "10:00", "10:40"],
+        "Pressure Test": [30.0, "10:55", "11:25"],
+        "Dispatch": [20.0, "11:40", "12:00"]
+      },
+      "queue_intervals_minutes": [15.0, 15.0, 15.0, 15.0]
+    }
+  },
+  "05_noisy_inconsistent_records": {
+    "provenance": "SYNTHETIC RESEARCH BENCHMARK",
+    "description": "Dataset containing 7 records with deliberate data quality defects.",
+    "expected_metrics": {
+      "total_records": 7,
+      "accepted_records": 3,
+      "rejected_records": 4,
+      "rejections": [
+        {"row": 1, "issue": "Missing case_id"},
+        {"row": 2, "issue": "Missing activity"},
+        {"row": 3, "issue": "End before start"},
+        {"row": 4, "issue": "Negative duration"}
+      ]
+    }
+  },
+  "06_small_sample_data": {
+    "provenance": "SYNTHETIC RESEARCH BENCHMARK",
+    "description": "Single-order small-sample dataset (N=1) for statistical safeguard evaluation.",
+    "expected_metrics": {
+      "lead_time_minutes": 200.0,
+      "active_processing_minutes": 150.0,
+      "waiting_time_minutes": 50.0,
+      "process_count": 5,
+      "canonical_sequence": null,
+      "sequence_notes": "Canonical sequence unavailable; unconfirmed without multi-order consensus or expert review.",
+      "primary_bottleneck": "Gear Hobbing",
+      "primary_bottleneck_duration": 60.0,
+      "sample_size_per_activity": 1,
+      "expected_statistical_status": "Insufficient observations (n < 4)"
+    }
+  },
+  "07_repeated_production_orders": {
+    "provenance": "SYNTHETIC RESEARCH BENCHMARK",
+    "description": "Multi-order dataset with recurrent operation (Intermediate Inspection) at steps 3 and 5.",
+    "expected_metrics": {
+      "order_count": 2,
+      "has_repeated_operations": true,
+      "repeated_activity": "Intermediate Inspection",
+      "primary_bottleneck": "Rough Turning",
+      "primary_bottleneck_duration": 40.0
+    }
+  },
+  "08_known_bottleneck_scenario": {
+    "provenance": "SYNTHETIC RESEARCH BENCHMARK",
+    "description": "Heavy housing machining with known pace-maker (Heavy CNC Milling: 90m).",
+    "expected_metrics": {
+      "primary_bottleneck": "Heavy CNC Milling",
+      "observed_duration": 90.0,
+      "takt_time_benchmark": 60.0,
+      "takt_gap_minutes": 30.0,
+      "process_count": 6,
+      "canonical_sequence": [
+        "Material Issue",
+        "Pre-Machining Setup",
+        "Heavy CNC Milling",
+        "Deburring",
+        "CMM Inspection",
+        "Dispatch"
+      ]
+    }
+  }
+}

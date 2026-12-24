@@ -1,0 +1,12 @@
+case_id,activity,start_time,end_time,duration_minutes,product_family,machine_id,operator_id,customer_spec_verified,setup_verified,standard_quality_gate,protective_packaging,store_issue_verified,dispatch_verified,data_provenance
+ORD-SH-01,Material Issue,2026-02-02 08:00:00,2026-02-02 08:15:00,15.0,Shafts,STORE-01,OP-101,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-SH-01,CNC Turning,2026-02-02 08:25:00,2026-02-02 09:10:00,45.0,Shafts,LATHE-01,OP-102,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-SH-01,Cylindrical Grinding,2026-02-02 09:25:00,2026-02-02 10:05:00,40.0,Shafts,GRIND-01,OP-103,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-SH-01,Quality Inspection,2026-02-02 10:20:00,2026-02-02 10:45:00,25.0,Shafts,CMM-01,OP-104,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-SH-01,Dispatch,2026-02-02 11:00:00,2026-02-02 11:20:00,20.0,Shafts,DOCK-01,OP-105,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BR-01,Material Issue,2026-02-02 08:00:00,2026-02-02 08:15:00,15.0,Brackets,STORE-02,OP-106,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BR-01,Laser Cutting,2026-02-02 08:30:00,2026-02-02 09:00:00,30.0,Brackets,LASER-01,OP-107,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BR-01,Press Brake Bending,2026-02-02 09:15:00,2026-02-02 09:45:00,30.0,Brackets,BRAKE-01,OP-108,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BR-01,Powder Coating,2026-02-02 10:00:00,2026-02-02 10:50:00,50.0,Brackets,COAT-01,OP-109,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BR-01,Packing,2026-02-02 11:05:00,2026-02-02 11:25:00,20.0,Brackets,PACK-01,OP-110,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BR-01,Dispatch,2026-02-02 11:40:00,2026-02-02 11:55:00,15.0,Brackets,DOCK-01,OP-105,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK

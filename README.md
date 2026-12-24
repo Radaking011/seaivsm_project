@@ -15,7 +15,33 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+```
+
+## Running the Application
+
+### 1. Interactive Web Dashboard (Streamlit)
+Launch the interactive manufacturing analytics interface:
+```powershell
+streamlit run app.py
+```
+Or via virtual environment directly:
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+### 2. Command-Line Ingestion Pipeline
+Ingest and analyze a manufacturing process file (.csv or .xlsx):
+```powershell
+python -m src.main --file data/raw/sample_cnc_production.csv
+```
+Or run the baseline synthetic generator:
+```powershell
 python -m src.main
+```
+
+### 3. Running Regression Tests
+```powershell
+python -m pytest tests/ -v
 ```
 
 If `py -3.11` is unavailable, install Python 3.11 and reopen PowerShell.

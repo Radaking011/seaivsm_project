@@ -1,0 +1,8 @@
+order_id,operation,start_time,end_time,product,machine,operator,qty,rework,metadata_source,customer_spec_verified,setup_verified,standard_burr_removal,standard_quality_gate,protective_packaging,store_issue_verified,dispatch_verified,evidence_document_id
+ORD-SAMPLE-01,Material Issue,2026-01-01 08:00:00,2026-01-01 08:20:00,Carbide Drill,STORE,OP-01,100,False,engineering_quality_audit,False,False,False,False,False,True,False,STORE-ISSUE-REQ-001
+ORD-SAMPLE-01,CNC Setup,2026-01-01 08:30:00,2026-01-01 08:55:00,Carbide Drill,CNC-01,OP-01,100,False,engineering_quality_audit,False,True,False,False,False,False,False,SOP-SETUP-CNC01
+ORD-SAMPLE-01,CNC Machining,2026-01-01 09:00:00,2026-01-01 09:45:00,Carbide Drill,CNC-01,OP-01,100,False,engineering_quality_audit,True,False,False,False,False,False,False,DWG-CD-100-REV3
+ORD-SAMPLE-01,Deburring,2026-01-01 10:00:00,2026-01-01 10:20:00,Carbide Drill,FINISH,OP-02,100,False,engineering_quality_audit,False,False,True,False,False,False,False,SOP-FINISH-DEBURR
+ORD-SAMPLE-01,Quality Inspection,2026-01-01 10:35:00,2026-01-01 11:00:00,Carbide Drill,QUALITY,OP-03,100,False,engineering_quality_audit,False,False,False,True,False,False,False,QMS-GATE-INSP-01
+ORD-SAMPLE-01,Packing,2026-01-01 11:10:00,2026-01-01 11:30:00,Carbide Drill,PACK,OP-04,100,False,engineering_quality_audit,False,False,False,False,True,False,False,PKG-SPEC-VCI-02
+ORD-SAMPLE-01,Dispatch,2026-01-01 11:45:00,2026-01-01 12:10:00,Carbide Drill,LOGISTICS,OP-05,100,False,engineering_quality_audit,False,False,False,False,False,False,True,BOL-LOG-2026-001

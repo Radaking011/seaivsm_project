@@ -1,0 +1,13 @@
+case_id,activity,start_time,end_time,duration_minutes,product_family,machine_id,customer_spec_verified,setup_verified,standard_quality_gate,protective_packaging,store_issue_verified,dispatch_verified,data_provenance
+ORD-REP-01,Material Issue,2026-02-07 08:00:00,2026-02-07 08:15:00,15.0,Shafts,STORE-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-REP-01,Rough Turning,2026-02-07 08:25:00,2026-02-07 09:05:00,40.0,Shafts,LATHE-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-REP-01,Intermediate Inspection,2026-02-07 09:15:00,2026-02-07 09:30:00,15.0,Shafts,CMM-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-REP-01,Finish Turning,2026-02-07 09:45:00,2026-02-07 10:20:00,35.0,Shafts,LATHE-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-REP-01,Intermediate Inspection,2026-02-07 10:30:00,2026-02-07 10:45:00,15.0,Shafts,CMM-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-REP-01,Dispatch,2026-02-07 11:00:00,2026-02-07 11:20:00,20.0,Shafts,DOCK-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-REP-02,Material Issue,2026-02-07 08:15:00,2026-02-07 08:30:00,15.0,Shafts,STORE-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-REP-02,Rough Turning,2026-02-07 09:10:00,2026-02-07 09:50:00,40.0,Shafts,LATHE-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-REP-02,Intermediate Inspection,2026-02-07 10:00:00,2026-02-07 10:15:00,15.0,Shafts,CMM-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-REP-02,Finish Turning,2026-02-07 10:30:00,2026-02-07 11:05:00,35.0,Shafts,LATHE-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-REP-02,Intermediate Inspection,2026-02-07 11:15:00,2026-02-07 11:30:00,15.0,Shafts,CMM-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-REP-02,Dispatch,2026-02-07 11:45:00,2026-02-07 12:05:00,20.0,Shafts,DOCK-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK

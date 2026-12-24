@@ -1,0 +1,8 @@
+order_id,operation,start_time,end_time,product,machine,operator,qty,rework
+ORD-SAMPLE-01,Material Issue,2026-01-01 08:00:00,2026-01-01 08:20:00,Carbide Drill,STORE,OP-01,100,False
+ORD-SAMPLE-01,CNC Setup,2026-01-01 08:20:00,2026-01-01 08:45:00,Carbide Drill,CNC-01,OP-01,100,False
+ORD-SAMPLE-01,CNC Machining,2026-01-01 08:45:00,2026-01-01 09:30:00,Carbide Drill,CNC-01,OP-01,100,False
+ORD-SAMPLE-01,Deburring,2026-01-01 09:30:00,2026-01-01 09:50:00,Carbide Drill,FINISH,OP-02,100,False
+ORD-SAMPLE-01,Quality Inspection,2026-01-01 09:50:00,2026-01-01 10:15:00,Carbide Drill,QUALITY,OP-03,100,False
+ORD-SAMPLE-01,Packing,2026-01-01 10:15:00,2026-01-01 10:35:00,Carbide Drill,PACK,OP-04,100,False
+ORD-SAMPLE-01,Dispatch,2026-01-01 10:35:00,2026-01-01 11:00:00,Carbide Drill,LOGISTICS,OP-05,100,False

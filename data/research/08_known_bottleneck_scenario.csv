@@ -1,0 +1,13 @@
+case_id,activity,start_time,end_time,duration_minutes,product_family,machine_id,customer_spec_verified,setup_verified,standard_quality_gate,protective_packaging,store_issue_verified,dispatch_verified,data_provenance
+ORD-BN-01,Material Issue,2026-02-08 08:00:00,2026-02-08 08:20:00,20.0,Heavy_Housings,STORE-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BN-01,Pre-Machining Setup,2026-02-08 08:35:00,2026-02-08 09:00:00,25.0,Heavy_Housings,MILL-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BN-01,Heavy CNC Milling,2026-02-08 09:15:00,2026-02-08 10:45:00,90.0,Heavy_Housings,MILL-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BN-01,Deburring,2026-02-08 11:00:00,2026-02-08 11:20:00,20.0,Heavy_Housings,BENCH-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BN-01,CMM Inspection,2026-02-08 11:35:00,2026-02-08 12:00:00,25.0,Heavy_Housings,CMM-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BN-01,Dispatch,2026-02-08 12:15:00,2026-02-08 12:35:00,20.0,Heavy_Housings,DOCK-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BN-02,Material Issue,2026-02-08 08:15:00,2026-02-08 08:35:00,20.0,Heavy_Housings,STORE-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BN-02,Pre-Machining Setup,2026-02-08 08:50:00,2026-02-08 09:15:00,25.0,Heavy_Housings,MILL-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BN-02,Heavy CNC Milling,2026-02-08 09:30:00,2026-02-08 11:00:00,90.0,Heavy_Housings,MILL-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BN-02,Deburring,2026-02-08 11:15:00,2026-02-08 11:35:00,20.0,Heavy_Housings,BENCH-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BN-02,CMM Inspection,2026-02-08 11:50:00,2026-02-08 12:15:00,25.0,Heavy_Housings,CMM-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-BN-02,Dispatch,2026-02-08 12:30:00,2026-02-08 12:50:00,20.0,Heavy_Housings,DOCK-01,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK

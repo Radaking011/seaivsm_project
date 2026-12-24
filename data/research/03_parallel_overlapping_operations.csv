@@ -1,0 +1,7 @@
+case_id,activity,start_time,end_time,duration_minutes,value_classification,product_family,machine_id,operator_id,customer_spec_verified,setup_verified,standard_quality_gate,protective_packaging,store_issue_verified,dispatch_verified,data_provenance
+ORD-PAR-01,Material Issue,2026-02-03 08:00:00,2026-02-03 08:15:00,15.0,NNVA,Valves,STORE-01,OP-101,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-PAR-01,Subassembly Body,2026-02-03 08:30:00,2026-02-03 09:30:00,60.0,VA,Valves,LINE-A,OP-102,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-PAR-01,Subassembly Actuator,2026-02-03 08:45:00,2026-02-03 09:45:00,60.0,VA,Valves,LINE-B,OP-103,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-PAR-01,Final Integration,2026-02-03 10:00:00,2026-02-03 10:40:00,40.0,VA,Valves,MAIN-CELL,OP-104,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-PAR-01,Pressure Test,2026-02-03 10:55:00,2026-02-03 11:25:00,30.0,NNVA,Valves,TEST-01,OP-105,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK
+ORD-PAR-01,Dispatch,2026-02-03 11:40:00,2026-02-03 12:00:00,20.0,NNVA,Valves,DOCK-01,OP-106,True,True,True,True,True,True,SYNTHETIC RESEARCH BENCHMARK

@@ -1,0 +1,6 @@
+# BLANK MANUFACTURING EXPERT ANNOTATION TEMPLATE
+# Instructions: Manufacturing domain experts should inspect shop floor routing documentation
+# and assign Value-Added (VA), Necessary Non-Value-Added (NNVA), Non-Value-Added (NVA), or UNKNOWN.
+# Return signed review sheets to the engineering research team.
+order_id,activity,process_description,expected_classification,evidence_supporting_classification,expected_sequence_rank,known_queue_time_minutes,is_known_bottleneck,reviewer_id,review_date,review_comments
+,,,,,,,,,,

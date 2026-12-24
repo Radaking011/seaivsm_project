@@ -1,0 +1,11 @@
+order_id,activity,process_description,expected_classification,evidence_supporting_classification,expected_sequence_rank,known_queue_time_minutes,is_known_bottleneck,provenance,review_status
+ORD-SYN-01,Material Issue,Raw bar stock withdrawal from store,NNVA,Approved routing stores custody sign-off,1,10.0,No,SYNTHETIC_REFERENCE_LABELS,PENDING_EXPERT_REVIEW
+ORD-SYN-01,CNC Setup,Fixture clamping and tool presetting,NNVA,Approved machine setup document,2,5.0,No,SYNTHETIC_REFERENCE_LABELS,PENDING_EXPERT_REVIEW
+ORD-SYN-01,CNC Machining,Primary CNC milling to drawing specification,VA,Verified against drawing rev C specifications,3,15.0,Yes,SYNTHETIC_REFERENCE_LABELS,PENDING_EXPERT_REVIEW
+ORD-SYN-01,Deburring,Removal of sharp burrs per ISO standard,NNVA,ISO 13715 edge compliance mandate,4,10.0,No,SYNTHETIC_REFERENCE_LABELS,PENDING_EXPERT_REVIEW
+ORD-SYN-01,Quality Inspection,Dimensional verification via coordinate measuring machine,NNVA,Quality assurance quality plan mandate,5,15.0,No,SYNTHETIC_REFERENCE_LABELS,PENDING_EXPERT_REVIEW
+ORD-SYN-01,Packing,Protective packaging with VCI film,NNVA,Customer shipping packaging specification,6,10.0,No,SYNTHETIC_REFERENCE_LABELS,PENDING_EXPERT_REVIEW
+ORD-SYN-01,Dispatch,Handover to freight carrier,NNVA,Bill of lading sign-off,7,0.0,No,SYNTHETIC_REFERENCE_LABELS,PENDING_EXPERT_REVIEW
+ORD-SYN-02,Defect Sorting,Manual sorting of dimensional non-conformances,NVA,Chronic rework containment without engineering approval,8,0.0,No,SYNTHETIC_REFERENCE_LABELS,PENDING_EXPERT_REVIEW
+ORD-SYN-02,Unplanned Repeat Machining,Unauthorized secondary cut due to operator error,NVA,Process owner confirmed unplanned repeat cut,9,0.0,No,SYNTHETIC_REFERENCE_LABELS,PENDING_EXPERT_REVIEW
+ORD-SYN-02,Unverified Mystery Op,Ad-hoc shop floor operation without documentation,UNKNOWN,No standard work or specification provided,10,0.0,No,SYNTHETIC_REFERENCE_LABELS,PENDING_EXPERT_REVIEW
