@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from src.auth import AuthError, AuthService, AuthenticatedSession, RateLimitError
 from src import correction_log, statistics_engine
+from src.process_definition import steps_from_times
 from src.column_intelligence import suggest
 from src.tabular_reader import read_table
 from src.config import PROJECT_ROOT
@@ -356,6 +357,27 @@ def measure(
     result["caveats"] = notes + result["caveats"]
     entry = _analyses[session.user_id] = {"filename": filename, "measurement": result}
     return current_payload(entry)
+
+
+@app.post("/api/step-times")
+def step_times(
+    file: UploadFile = File(...),
+    mapping: str = Form("{}"),
+    session: AuthenticatedSession = Depends(current_session),
+):
+    """Operations and their average times, for a table that has durations but no timestamps."""
+    data, filename = read_upload(file)
+    try:
+        chosen = json.loads(mapping)
+        frame, notes = read_table(data, filename)
+        frame.columns = [str(c) for c in frame.columns]
+        steps, more = steps_from_times(frame, chosen["activity"], chosen["duration_minutes"],
+                                       chosen.get("wait_minutes") or "")
+    except KeyError as exc:
+        raise HTTPException(422, f"Column not found: {exc}") from exc
+    except Exception as exc:
+        raise HTTPException(422, f"Could not read the times: {exc}") from exc
+    return clean({"steps": steps, "notes": notes + more})
 
 
 @app.post("/api/analyze")

@@ -9,7 +9,8 @@ const FIELDS: [string, string][] = [
   ["activity", "Activity / operation *"],
   ["start_time", "Start time"],
   ["end_time", "End time"],
-  ["duration_minutes", "Duration (minutes)"],
+  ["duration_minutes", "Duration / cycle time (minutes)"],
+  ["wait_minutes", "Waiting / queue time (minutes)"],
   ["product_family", "Product family"],
   ["machine_id", "Machine / workstation"],
   ["operator_id", "Operator ID"],
@@ -73,6 +74,33 @@ export default function Upload(props: {
 
   const analyseFlow = async (next: Flow) => props.onAnalysed(await api<Analysis>("/process", toDefinition(next)));
 
+  // Cycle times without timestamps: average them per operation and treat that as the process.
+  const analyseTimes = () =>
+    run(async () => {
+      const form = new FormData();
+      form.append("file", file!);
+      form.append("mapping", JSON.stringify(mapping));
+      const found = await api<{ steps: { name: string; minutes: number; wait: number | null }[]; notes: string[] }>(
+        "/step-times",
+        form
+      );
+      const next: Flow = {
+        source: file!.name,
+        basis: "step_times",
+        notes: found.notes,
+        steps: found.steps.map((s, i) => ({
+          ...toStep(s.name, i),
+          name: s.name,
+          minutes: String(s.minutes),
+          wait: s.wait === null ? "" : String(s.wait),
+          written: true,
+          waitRead: s.wait !== null,
+        })),
+      };
+      setFlow(next);
+      await analyseFlow(next);
+    });
+
   // A flowchart is analysed straight away, so every screen fills in as it does for a log.
   const readFlowchart = async (document: File, index: number) => {
     const form = new FormData();
@@ -119,13 +147,14 @@ export default function Upload(props: {
     run(async () => {
       const form = new FormData();
       form.append("file", file!);
-      form.append("mapping", JSON.stringify(mapping));
+      form.append("mapping", JSON.stringify({ ...mapping, wait_minutes: undefined }));
       setFlow(null);
       props.onAnalysed(await api<Analysis>("/analyze", form));
     });
 
   // Without an order and an operation there is no process to map, only readings to summarise.
-  const isLog = Boolean(mapping.case_id && mapping.activity);
+  const isTimes = Boolean(mapping.activity && mapping.duration_minutes && !mapping.start_time && !mapping.end_time);
+  const isLog = !isTimes && Boolean(mapping.case_id && mapping.activity);
 
   return (
     <>
@@ -260,7 +289,13 @@ export default function Upload(props: {
                 </label>
               ))}
             </div>
-            {!isLog && (
+            {isTimes && (
+              <p className="notice" role="status">
+                <b>Times without start and end dates.</b> They are averaged per operation into a value stream. Order lead
+                times cannot be measured, and you can rearrange the steps afterwards.
+              </p>
+            )}
+            {!isLog && !isTimes && (
               <p className="notice" role="status">
                 <b>This file will be analysed as readings</b> (statistics and charts). For a value stream map it must be a
                 production log: choose{" "}
@@ -268,10 +303,10 @@ export default function Upload(props: {
                 above, with start and end times or a start time and a duration.
               </p>
             )}
-            <button className="btn primary" onClick={isLog ? analyse : analyseReadings} disabled={working}>
+            <button className="btn primary" onClick={isTimes ? analyseTimes : isLog ? analyse : analyseReadings} disabled={working}>
               Analyze dataset
             </button>
-            {isLog && (
+            {(isLog || isTimes) && (
               <>
                 {" "}
                 <button className="btn" onClick={analyseReadings} disabled={working}>

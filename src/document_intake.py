@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import re
 import zipfile
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -141,6 +142,38 @@ def _read_images(data: bytes, filename: str) -> Intake:
     return Intake(pictures=pictures)
 
 
+def _text_table(pages: list[list[str]]) -> pd.DataFrame | None:
+    """A table printed as plain text: delimited lines, or columns of numbers under a header."""
+    # Titles and page numbers repeat on the pages; they are not rows.
+    seen = Counter(line for page in pages for line in set(page))
+    lines = [line.strip() for page in pages for line in page
+             if not re.fullmatch(r"\s*(page\s*)?\d+(\s*of\s*\d+)?\s*", line, re.I)
+             and not (len(pages) > 1 and seen[line] == len(pages))]
+    for delimiter in (";", "\t", "|", ",", None):
+        for start, line in enumerate(lines[:5]):
+            header = line.split(delimiter)
+            if len(header) < 2 or len(lines) - start < 4:
+                continue
+            rows = [row.split(delimiter) for row in lines[start + 1:]]
+            fits = [row for row in rows if len(row) == len(header)]
+            if delimiter is None:
+                fits = [row for row in fits if all(re.fullmatch(r"-?\d+([.,]\d+)?", cell) for cell in row)]
+            if len(fits) < 0.95 * len(rows):
+                continue
+            columns = [[cell.strip() for cell in column] for column in zip(*fits)]
+            decimals = False
+            for column in columns:
+                # Decimal commas, or "7 01" where a printed spreadsheet split "7,01" into two cells.
+                if delimiter == ";" and all(re.fullmatch(r"-?\d+[ ,]\d{1,2}", cell) for cell in column):
+                    column[:] = [cell.replace(" ", ".").replace(",", ".") for cell in column]
+                    decimals = True
+            table = _table([[cell.strip() for cell in header], *map(list, zip(*columns))])
+            if table is not None:
+                table.attrs["decimals"] = decimals
+            return table
+    return None
+
+
 def _read_pdf(data: bytes) -> Intake:
     def render(number: int) -> bytes:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
@@ -148,9 +181,11 @@ def _read_pdf(data: bytes) -> Intake:
 
     result = Intake()
     merged: list[list] = []  # [first page, last page, rows]
+    texts: list[list[str]] = []
     with pdfplumber.open(io.BytesIO(data)) as pdf:
         for number, page in enumerate(pdf.pages[:MAX_PAGES]):
             result.pictures.append(Picture(f"Page {number + 1}", lambda n=number: render(n)))
+            texts.append((page.extract_text() or "").splitlines())
             for rows in page.extract_tables():
                 previous = merged[-1] if merged else None
                 if previous and number == previous[1] + 1 and len(rows[0]) == len(previous[2][0]):
@@ -166,6 +201,11 @@ def _read_pdf(data: bytes) -> Intake:
         if frame is not None:
             where = f"page {first + 1}" if first == last else f"pages {first + 1}–{last + 1}"
             result.tables.append((f"Table on {where}", frame))
+    if not result.tables:
+        frame = _text_table(texts)
+        if frame is not None:
+            note = " (numbers like 7,01 read as 7.01)" if frame.attrs.get("decimals") else ""
+            result.tables.append((f"Table read from the text{note}", frame))
     return result
 
 

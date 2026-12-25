@@ -10,8 +10,9 @@ export type Step = {
   code: string;
   details: Record<string, any>;
   written: boolean; // the processing time is written in the document
+  waitRead?: boolean; // the waiting time comes from the file
 };
-export type Flow = { source: string; steps: Step[]; picture?: boolean };
+export type Flow = { source: string; steps: Step[]; picture?: boolean; basis?: "step_times"; notes?: string[] };
 
 // A time written inside a flowchart box, such as "Cutting 5 min" or "Curing (2 hr)".
 const WRITTEN = /\(?\s*(\d+(?:\.\d+)?)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|s|m|h)\b\s*\)?/i;
@@ -43,15 +44,17 @@ const ready = (steps: Step[]) =>
     (s) => s.name.trim() && (s.minutes === "" || Number(s.minutes) > 0) && (s.wait === "" || Number(s.wait) >= 0)
   );
 
-export function toDefinition({ source, steps }: Flow) {
+export function toDefinition({ source, steps, basis }: Flow) {
   return {
     source,
+    basis: basis ?? "document",
     steps: steps.map((s) => ({
       name: s.name.trim(),
       code: s.code,
       cycle: s.minutes === "" ? null : Number(s.minutes),
       wait: s.wait === "" ? null : Number(s.wait),
-      cycle_source: s.written ? "document" : "user",
+      cycle_source: s.written ? (basis ? "file" : "document") : "user",
+      wait_source: s.waitRead ? "file" : "user",
       kind: s.kind,
       details: s.details,
     })),
@@ -60,10 +63,21 @@ export function toDefinition({ source, steps }: Flow) {
 
 /** Edit the steps read from a flowchart and analyse them again. */
 export default function FlowSteps(props: { flow: Flow; busy: boolean; onChange: (flow: Flow) => void; onAnalyse: () => void }) {
-  const { steps, source } = props.flow;
+  const { steps, source, basis, notes } = props.flow;
   const set = (next: Step[]) => props.onChange({ ...props.flow, steps: next });
   const change = (id: number, field: "name" | "minutes" | "wait" | "kind", value: string) =>
-    set(steps.map((s) => (s.id === id ? { ...s, [field]: value, written: field === "minutes" ? false : s.written } : s)));
+    set(
+      steps.map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              [field]: value,
+              written: field === "minutes" ? false : s.written,
+              waitRead: field === "wait" ? false : s.waitRead,
+            }
+          : s
+      )
+    );
   const move = (from: number, to: number) => {
     const copy = [...steps];
     copy.splice(to, 0, ...copy.splice(from, 1));
@@ -77,6 +91,11 @@ export default function FlowSteps(props: { flow: Flow; busy: boolean; onChange: 
         Correct the names and enter any times you have measured, then update. Leave a box empty if you do not know the
         value: it is shown as unavailable, never estimated.
       </p>
+      {notes?.map((note) => (
+        <p className="notice" key={note}>
+          {note}
+        </p>
+      ))}
       {steps.length === 0 && <p className="error">No process steps were detected. Add them below.</p>}
       <div className="steps">
         {steps.length > 0 && (
@@ -96,7 +115,7 @@ export default function FlowSteps(props: { flow: Flow; busy: boolean; onChange: 
             <input
               aria-label={`Step ${i + 1} processing minutes`}
               placeholder="Unknown"
-              title={s.written ? "Written in the document" : undefined}
+              title={s.written ? (basis ? "Average from the file" : "Written in the document") : undefined}
               type="number"
               min="0"
               step="any"
@@ -108,9 +127,10 @@ export default function FlowSteps(props: { flow: Flow; busy: boolean; onChange: 
               type="number"
               min="0"
               step="any"
-              placeholder={i === 0 ? "—" : "Unknown"}
-              disabled={i === 0}
-              value={i === 0 ? "" : s.wait}
+              placeholder={i === 0 && !basis ? "—" : "Unknown"}
+              title={s.waitRead ? "Average from the file" : undefined}
+              disabled={i === 0 && !basis}
+              value={i === 0 && !basis ? "" : s.wait}
               onChange={(e) => change(s.id, "wait", e.target.value)}
             />
             <select aria-label={`Step ${i + 1} type`} value={s.kind} onChange={(e) => change(s.id, "kind", e.target.value)}>

@@ -113,7 +113,8 @@ class ProcessStep(BaseModel):
     code: str = Field("", max_length=100)
     cycle: Optional[float] = Field(None, gt=0, allow_inf_nan=False)
     wait: Optional[float] = Field(None, ge=0, allow_inf_nan=False)
-    cycle_source: Literal["document", "user"] = "user"
+    cycle_source: Literal["document", "user", "file"] = "user"
+    wait_source: Literal["user", "file"] = "user"
     kind: Literal["", "VA", "NNVA", "NVA"] = ""
     details: dict[str, Any] = Field(default_factory=dict)
 
@@ -121,13 +122,14 @@ class ProcessStep(BaseModel):
 class ProcessDefinition(BaseModel):
     source: str = Field(min_length=1, max_length=300)
     steps: list[ProcessStep] = Field(min_length=1, max_length=200)
+    basis: Literal["document", "step_times"] = "document"
 
 
 @router.post("/process")
 def define_process(body: ProcessDefinition, session: AuthenticatedSession = Session):
     steps = [step.model_dump() for step in body.steps]
     try:
-        result = assess(steps)
+        result = assess(steps, body.basis)
     except (AttributeError, KeyError, TypeError) as exc:
         raise HTTPException(422, "Invalid step details.") from exc
     # Named by operation, not position, so moving a step is not recorded as a change.
@@ -141,7 +143,8 @@ def define_process(body: ProcessDefinition, session: AuthenticatedSession = Sess
         stated[item] = op["value_classification"]
     # The rules need timestamps, so for a document every rule result is UNKNOWN.
     correction_log.record(core.HISTORY_PATH, body.source, session.username, stated, {})
-    entry = core._analyses[session.user_id] = {"filename": body.source, "definition": result, "steps": steps}
+    entry = core._analyses[session.user_id] = {"filename": body.source, "definition": result,
+                                                "steps": steps, "basis": body.basis}
     return core.current_payload(entry)
 
 
@@ -156,7 +159,7 @@ def simulate_process(body: list[Reduction], session: AuthenticatedSession = Sess
     entry = core.latest(session, log_only=False)
     if "definition" not in entry:
         raise HTTPException(404, "Load a process document first.")
-    entry["future"] = what_if(entry["steps"], {r.number: {"cycle": r.cycle, "wait": r.wait} for r in body})
+    entry["future"] = what_if(entry["steps"], {r.number: {"cycle": r.cycle, "wait": r.wait} for r in body}, entry["basis"])
     return core.clean(entry["future"])
 
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -113,12 +115,21 @@ def measurements(frame: pd.DataFrame, time_column: str | None = None) -> dict:
         values = pd.to_numeric(frame[name], errors="coerce")
         if values.notna().sum() >= 2 and values.notna().mean() >= 0.8:
             numeric[str(name)] = values.replace([np.inf, -np.inf], np.nan)
+    # A counter (1, 2, 3, ...) orders the readings; it is not a reading itself.
+    for name in list(numeric):
+        steps = np.diff(numeric[name].to_numpy(float))
+        if (len(numeric) > 1 and len(steps) and steps[0] > 0 and np.allclose(steps, steps[0])
+                and re.search(r"time|index|sample|reading|row|step|seq|\bs(r|l)?\b|\bno\b|^id$", name.lower())):
+            del numeric[name]
+            time_column = time_column or name
+            caveats = [c for c in caveats if not c.startswith("No time column")]
+            caveats.append(f"'{name}' only counts the rows, so it is used as their order and not analysed.")
     if not numeric:
         raise ValueError("No numeric column was found to analyse.")
     if len(numeric) > MAX_COLUMNS:
         caveats.append(f"Only the first {MAX_COLUMNS} of {len(numeric)} numeric columns are analysed.")
     for name in frame.columns:
-        if name != time_column and str(name) not in numeric:
+        if str(name) != time_column and str(name) not in numeric:
             groups = frame[name].nunique()
             if 2 <= groups <= 50 and groups < len(frame) / 5:
                 caveats.append(f"The rows cover {groups} different values of '{name}'. "

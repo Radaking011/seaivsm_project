@@ -19,6 +19,7 @@ _NAMES = {
     "start_time": r"beginn|start|begin|from|\bin\b|arriv",
     "end_time": r"\bende\b|end|finish|stop|complet|\bout\b|depart",
     "duration_minutes": r"duration|cycle ?time|time ?taken|elapsed|process(ing)? ?time|\bmins?\b|minutes|\bsecs?\b|seconds|hours?|\bhrs?\b",
+    "wait_minutes": r"queue|wait|idle time|warte|liege",
     "machine_id": r"maschine|machine|resource|equipment|work ?center|line\b",
     "operator_id": r"operator|worker|employee|user",
     "product_family": r"product(?!ivity)|family|item|material|part ?desc|model",
@@ -118,6 +119,9 @@ def suggest(frame: pd.DataFrame, known: dict[str, str] | None = None) -> dict[st
     for c in free("number"):
         if named("duration_minutes", c) and (pd.to_numeric(c["_values"], errors="coerce") >= 0).all():
             take("duration_minutes", c, "non-negative numbers, and the name suggests a duration")
+    for c in free("number"):
+        if named("wait_minutes", c):
+            take("wait_minutes", c, "numbers, and the name suggests waiting time")
 
     # An order repeats across rows but has many values; an operation has few.
     for field in ("activity", "case_id"):

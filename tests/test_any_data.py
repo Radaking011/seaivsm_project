@@ -16,6 +16,9 @@ from src.statistics_engine import control_chart, log_statistics, measurements
 from src.synthetic_data import generate_synthetic_events
 from src.tabular_reader import read_table
 from tests.test_api import HEADERS, client, sign_in  # noqa: F401
+from src.document_intake import _text_table
+from src.process_definition import assess, steps_from_times
+from src.statistics_engine import measurements
 
 READINGS = "Time;Value\n" + "".join(f"{d:%d.%m.%Y %H:%M};{10 + i % 5},5\n"
                                     for i, d in enumerate(pd.date_range("2026-03-01", periods=40, freq="D")))
@@ -146,3 +149,30 @@ def test_one_order_option(client):
     data = client.post("/api/analyze", files={"file": ("a.csv", log)},
                        data={"mapping": '{"case_id": "__single_order__"}'}, headers=HEADERS).json()
     assert data["ok"] and data["cases"] == ["ONE-ORDER"]
+
+
+def test_times_without_timestamps_become_averaged_steps():
+    frame = pd.DataFrame({"Process Step": ["Cut", "Turn", "Cut", None], "Cycle Time": [4.0, 10.0, 6.0, 3.0],
+                          "Queue Time": [1.0, 2.0, 3.0, 9.0]})
+    steps, notes = steps_from_times(frame, "Process Step", "Cycle Time", "Queue Time")
+    assert [(s["name"], s["minutes"], s["wait"]) for s in steps] == [("Cut", 5.0, 2.0), ("Turn", 10.0, 2.0)]
+    assert any("order of the steps" in n for n in notes) and any("1 rows without" in n for n in notes)
+    result = assess([{"name": s["name"], "cycle": s["minutes"], "wait": s["wait"], "cycle_source": "file",
+                      "wait_source": "file", "kind": ""} for s in steps], "step_times")
+    assert result["totals"]["lead_time_minutes"]["value"] == 19.0  # the first queue counts
+    assert result["operations"][0]["cycle_status"] == "CALCULATED"
+    assert result["totals"]["pce_pct"]["value"] is None
+
+
+def test_a_row_counter_is_not_analysed_as_a_reading():
+    frame = pd.DataFrame({"Time": range(1, 51), "Value": [10 + i % 7 for i in range(50)]})
+    result = measurements(frame)
+    assert [c["name"] for c in result["columns"]] == ["Value"] and result["time_column"] == "Time"
+
+
+def test_a_table_printed_as_text_in_a_pdf_is_read():
+    pages = [["report", "Step;Minutes;Qty", "Cut;7 01;3", "Turn;5 50;4", "Page 1"],
+             ["report", "Cut;6 00;2", "Turn;1 25;9", "Page 2"]]
+    table = _text_table(pages)
+    assert list(table.columns) == ["Step", "Minutes", "Qty"] and list(table["Minutes"]) == ["7.01", "5.50", "6.00", "1.25"]
+    assert _text_table([["This page is prose.", "It has no table in it at all.", "Nothing here.", "The end."]]) is None
