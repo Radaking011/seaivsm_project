@@ -10,6 +10,7 @@ import io
 import math
 import os
 import sqlite3
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -17,6 +18,9 @@ import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
+from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
+from openpyxl.styles import Font
 
 from src.config import PROJECT_ROOT, RuntimeConfigError, get_auth_mode, get_auth_pipe_name
 from src.auth import (
@@ -38,6 +42,7 @@ from src.auth import (
     UsernamePolicyError,
 )
 from src.auth_ipc import NamedPipeAuthClient
+from src.tabular_reader import read_table
 from src.ingestion import (
     DEFAULT_COLUMN_ALIASES,
     DataIngestionEngine,
@@ -134,31 +139,59 @@ def prepare_export_csv(df: pd.DataFrame) -> bytes:
 
 def prepare_export_excel(sheets: Dict[str, pd.DataFrame]) -> bytes:
     """Generate a multi-sheet Excel workbook in-memory and return raw bytes."""
+    # Rows are streamed (write-only workbook): large logs export several times
+    # faster than through DataFrame.to_excel, which keeps every cell in memory.
+    workbook = Workbook(write_only=True)
+    bold = Font(bold=True)
+
+    def write(name: str, frame: pd.DataFrame) -> None:
+        sheet = workbook.create_sheet(name)
+        header = [WriteOnlyCell(sheet, value=str(column)) for column in frame.columns]
+        for cell in header:
+            cell.font = bold
+        sheet.append(header)
+        columns = []
+        for position in range(frame.shape[1]):
+            series = frame.iloc[:, position]
+            values = series.astype(object).where(series.notna(), None).tolist()
+            columns.append(values if series.dtype.kind in "ibM" else [_excel_value(v) for v in values])
+        for row in zip(*columns):
+            sheet.append(row)
+
+    for sheet_name, df in sheets.items():
+        clean_name = str(sheet_name)[:31]  # Excel 31-char sheet name limit
+        if df is not None and not df.empty:
+            export_df = df.copy()
+            for col in export_df.columns:
+                # Strip timezones for Excel compatibility
+                if isinstance(export_df[col].dtype, pd.DatetimeTZDtype):
+                    export_df[col] = export_df[col].dt.tz_localize(None)
+                elif export_df[col].dtype == "object":
+                    s = export_df[col].dropna()
+                    if not s.empty:
+                        first = s.iloc[0]
+                        if isinstance(first, (pd.Timestamp, np.datetime64)) and getattr(first, "tzinfo", None) is not None:
+                            export_df[col] = pd.to_datetime(export_df[col], errors="coerce").dt.tz_localize(None)
+                        elif isinstance(first, (list, tuple, set, dict)):
+                            export_df[col] = export_df[col].apply(lambda x: ", ".join(map(str, x)) if isinstance(x, (list, tuple, set)) else str(x) if isinstance(x, dict) else x)
+            write(clean_name, export_df)
+        else:
+            write(clean_name, pd.DataFrame({"Note": ["No records available."]}))
+
     output = io.BytesIO()
-    with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        for sheet_name, df in sheets.items():
-            clean_name = str(sheet_name)[:31]  # Excel 31-char sheet name limit
-            if df is not None and not df.empty:
-                export_df = df.copy()
-                for col in export_df.columns:
-                    # Strip timezones for Excel compatibility
-                    if isinstance(export_df[col].dtype, pd.DatetimeTZDtype):
-                        export_df[col] = export_df[col].dt.tz_localize(None)
-                    elif export_df[col].dtype == "object":
-                        s = export_df[col].dropna()
-                        if not s.empty:
-                            first = s.iloc[0]
-                            if isinstance(first, (pd.Timestamp, np.datetime64)) and getattr(first, "tzinfo", None) is not None:
-                                export_df[col] = pd.to_datetime(export_df[col], errors="coerce").dt.tz_localize(None)
-                            elif isinstance(first, (list, tuple, set, dict)):
-                                export_df[col] = export_df[col].apply(lambda x: ", ".join(map(str, x)) if isinstance(x, (list, tuple, set)) else str(x) if isinstance(x, dict) else x)
-                export_df.to_excel(writer, sheet_name=clean_name, index=False)
-            else:
-                pd.DataFrame({"Note": ["No records available."]}).to_excel(
-                    writer, sheet_name=clean_name, index=False
-                )
-    output.seek(0)
+    workbook.save(output)
     return output.getvalue()
+
+
+def _excel_value(value: Any) -> Any:
+    """A value openpyxl can write; anything unusual is written as text."""
+    if isinstance(value, float) and math.isinf(value):
+        return "inf" if value > 0 else "-inf"  # as DataFrame.to_excel writes it
+    if value is None or isinstance(value, (str, int, float, bool, date, timedelta)):
+        return value
+    if isinstance(value, np.generic):
+        return value.item()
+    return str(value)
 
 
 # =============================================================================
@@ -254,15 +287,7 @@ def run_in_memory_analysis(
                 raw_df = pd.DataFrame()
             else:
                 buffer = io.BytesIO(file_bytes_or_path)
-                suffix = Path(filename).suffix.lower()
-                if suffix in (".xlsx", ".xls", ".xlsm"):
-                    raw_df = pd.read_excel(buffer, sheet_name=sheet_name)
-                else:
-                    try:
-                        raw_df = pd.read_csv(buffer, encoding="utf-8")
-                    except UnicodeDecodeError:
-                        buffer.seek(0)
-                        raw_df = pd.read_csv(buffer, encoding="latin1")
+                raw_df, _ = read_table(file_bytes_or_path, filename, sheet=sheet_name)
             ingestion_res = engine.validate_and_clean(raw_df, custom_mapping=custom_mapping)
         else:
             ingestion_res = engine.ingest_file(file_bytes_or_path, custom_mapping=custom_mapping, sheet_name=sheet_name)

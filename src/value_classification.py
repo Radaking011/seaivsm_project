@@ -433,9 +433,8 @@ class ValueClassificationEngine:
         execution_statuses: List[str] = []
         review_statuses: List[str] = []
 
-        for idx, row in result_df.iterrows():
-            event_dict = row.to_dict()
-            ctx = {**event_dict, **ctx_map.get(row.get("event_pk", idx), {})}
+        for idx, event_dict in zip(result_df.index, result_df.to_dict("records")):
+            ctx = {**event_dict, **ctx_map.get(event_dict.get("event_pk", idx), {})}
             res = self.evaluate_event(event_dict, context=ctx)
             classifications.append(res.value_classification)
             rule_ids.append(res.rule_id)

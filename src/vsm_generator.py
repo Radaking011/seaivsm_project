@@ -390,6 +390,21 @@ class CurrentStateVSMGenerator:
             df["_start"] = None
             df["_end"] = None
 
+        # Index each order's start and end times by activity once. Filtering the whole
+        # table for every pair of steps made large logs take minutes.
+        orders: List[Dict[Any, Tuple[np.ndarray, np.ndarray]]] = []
+        starts = pd.to_datetime(df["_start"], errors="coerce", utc=True).dt.tz_localize(None).to_numpy()
+        ends = pd.to_datetime(df["_end"], errors="coerce", utc=True).dt.tz_localize(None).to_numpy()
+        activities = df["activity"].to_numpy()
+        for positions in df.groupby("case_id").indices.values():
+            positions = np.sort(positions)
+            names = activities[positions]
+            orders.append({
+                name: (starts[positions[names == name]], ends[positions[names == name]])
+                for name in pd.unique(names)
+            })
+        minute = np.timedelta64(1, "m")
+
         for i in range(len(sequence) - 1):
             act_a = sequence[i]
             act_b = sequence[i + 1]
@@ -397,42 +412,31 @@ class CurrentStateVSMGenerator:
             wait_times: List[float] = []
             order_count = 0
 
-            for _, group in df.groupby("case_id"):
-                events_a = group[group["activity"] == act_a]
-                events_b = group[group["activity"] == act_b]
+            for order in orders:
+                if act_a not in order or act_b not in order:
+                    continue
+                start_a, end_a = order[act_a]
+                start_b, end_b = order[act_b]
+                order_count += 1
 
-                if not events_a.empty and not events_b.empty:
-                    order_count += 1
-                    # Pair each execution of A with its directly succeeding occurrence of B
-                    paired = False
-                    for _, row_a in events_a.iterrows():
-                        end_a = row_a.get("_end")
-                        if pd.notna(end_a):
-                            # Find subsequent B that starts at or after end_a
-                            subsequent_b = events_b[events_b["_start"] >= end_a]
-                            if not subsequent_b.empty:
-                                start_b = subsequent_b["_start"].min()
-                                diff_sec = (start_b - end_a).total_seconds()
-                                wait_times.append(max(0.0, diff_sec / 60.0))
-                                paired = True
-                                break
-                    if not paired:
-                        # Check for overlapping B (starts before A finishes)
-                        for _, row_a in events_a.iterrows():
-                            end_a = row_a.get("_end")
-                            start_a = row_a.get("_start")
-                            if pd.notna(end_a) and pd.notna(start_a):
-                                overlap_b = events_b[(events_b["_start"] < end_a) & (events_b["_end"] > start_a)]
-                                if not overlap_b.empty:
-                                    wait_times.append(0.0)
-                                    paired = True
-                                    break
-                    if not paired:
-                        # Fallback: simple delta between first B start and last A end if chronologically positive
-                        min_start_b = events_b["_start"].dropna().min()
-                        max_end_a = events_a["_end"].dropna().max()
-                        if pd.notna(min_start_b) and pd.notna(max_end_a) and min_start_b >= max_end_a:
-                            wait_times.append(max(0.0, (min_start_b - max_end_a).total_seconds() / 60.0))
+                # Pair the first execution of A that has a B starting after it ends.
+                paired = False
+                for end in end_a:
+                    later = start_b[start_b >= end]  # comparisons with NaT are False
+                    if later.size:
+                        wait_times.append(max(0.0, float((later.min() - end) / minute)))
+                        paired = True
+                        break
+                # Otherwise an overlapping B means no waiting.
+                if not paired:
+                    paired = any(((start_b < end) & (end_b > start)).any() for start, end in zip(start_a, end_a))
+                    if paired:
+                        wait_times.append(0.0)
+                # Fallback: first B start minus last A end, if chronologically positive.
+                if not paired:
+                    b_known, a_known = start_b[~np.isnat(start_b)], end_a[~np.isnat(end_a)]
+                    if b_known.size and a_known.size and b_known.min() >= a_known.max():
+                        wait_times.append(max(0.0, float((b_known.min() - a_known.max()) / minute)))
 
             if wait_times:
                 mean_wait = float(np.mean(wait_times))

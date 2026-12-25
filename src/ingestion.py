@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import io
 import logging
+import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -18,12 +20,17 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
+from src.column_intelligence import _DAY_MONTH, date_order
 from src.config import REQUIRED_COLUMNS, PROJECT_ROOT
 from src.statistical_analysis import calculate_activity_statistics
 from src.value_classification import ValueClassificationEngine, DEFAULT_RULE_VERSION
 from src.vsm_kpi_engine import calculate_order_vsm_kpis, calculate_plant_vsm_summary
 
 logger = logging.getLogger(__name__)
+
+SINGLE_ORDER = "__single_order__"
+
+_YEAR_FIRST = re.compile(r"^\d{4}([-/])\d\d\1\d\d(?:[ T]\d\d:\d\d(?::\d\d(?:\.\d{1,6})?)?)?$")
 
 # Standard configurable mapping aliases for manufacturing files
 DEFAULT_COLUMN_ALIASES: dict[str, list[str]] = {
@@ -43,9 +50,10 @@ DEFAULT_COLUMN_ALIASES: dict[str, list[str]] = {
     "end_time": [
         "end_time", "end", "ended_at", "end_timestamp", "end_datetime",
         "finish", "finish_time", "finished_at", "completion_time", "complete_time",
-        "end_date", "stop", "stop_time", "end_ts",
+        "end_date", "stop", "stop_time", "end_ts", "complete_timestamp",
     ],
     "duration_minutes": [
+        "duration_sec", "duration_secs", "duration_seconds", "duration_hours", "duration_hrs",
         "duration_minutes", "duration", "duration_min", "duration_mins",
         "cycle_time", "cycle_time_minutes", "cycle_time_min", "processing_time",
         "processing_time_min", "run_time", "elapsed_minutes", "elapsed_time",
@@ -295,6 +303,7 @@ class DataIngestionEngine:
                 canonical_to_source[key] = source_cols_lower[str(val).strip().lower()]
 
         # Second, auto-detect unmapped canonical fields from aliases
+        underscored = {"_".join(name.replace("-", " ").split()): col for name, col in source_cols_lower.items()}
         for canonical_name, aliases in DEFAULT_COLUMN_ALIASES.items():
             if canonical_name in canonical_to_source:
                 continue
@@ -303,8 +312,14 @@ class DataIngestionEngine:
                 if norm_alias in source_cols_lower:
                     canonical_to_source[canonical_name] = source_cols_lower[norm_alias]
                     break
+                # "Case ID" and "Complete Timestamp" mean case_id and complete_timestamp.
+                if norm_alias in underscored:
+                    canonical_to_source[canonical_name] = underscored[norm_alias]
+                    break
 
         return canonical_to_source
+
+    day_first: Optional[bool] = None
 
     def parse_timestamp(
         self,
@@ -315,7 +330,14 @@ class DataIngestionEngine:
         if pd.isna(val) or val is None or str(val).strip() == "":
             return None
         try:
-            ts = pd.to_datetime(val)
+            # Year-first text without an offset is unambiguous, so it can skip
+            # pandas' format guessing (most of the cost on large logs).
+            if type(val) is str and _YEAR_FIRST.match(val):
+                ts = pd.Timestamp(datetime.fromisoformat(val.replace("/", "-")))
+            elif self.day_first is not None and type(val) is str and _DAY_MONTH.match(val):
+                ts = pd.to_datetime(val, dayfirst=self.day_first)
+            else:
+                ts = pd.to_datetime(val)
             if ts.tzinfo is None:
                 ts = ts.tz_localize(tz)
             else:
@@ -334,6 +356,11 @@ class DataIngestionEngine:
         mapping = self.resolve_column_mapping(list(df.columns), custom_mapping)
 
         tz = ZoneInfo(self.plant_timezone)
+
+        # "All rows are one order": for a log of a single run with no order column.
+        if mapping.get("case_id") == SINGLE_ORDER or (custom_mapping or {}).get("case_id") == SINGLE_ORDER:
+            df = df.assign(**{SINGLE_ORDER: "ONE-ORDER"})
+            mapping["case_id"] = SINGLE_ORDER
 
         # Ensure minimal required identifiers can be mapped
         case_col = mapping.get("case_id")
@@ -359,7 +386,7 @@ class DataIngestionEngine:
 
         valid_rows: List[Dict[str, Any]] = []
         rejected_indices: List[int] = []
-        seen_keys: set[Tuple[str, str, Any]] = set()
+        seen_keys: set[Tuple[str, ...]] = set()
 
         # Extract optional column sources
         start_col = mapping.get("start_time")
@@ -373,8 +400,24 @@ class DataIngestionEngine:
         rework_col = mapping.get("is_rework")
         seq_col = mapping.get("event_id")
 
-        for idx, row in df.iterrows():
-            row_dict = row.to_dict()
+        # Plain dicts: building a Series per row dominated the time on large logs.
+        # Read every numeric date in a column the same way round, never row by row.
+        orders = [date_order(df[c].head(5000)) for c in (start_col, end_col) if c]
+        known = [first for first, ambiguous in orders if first is not None and not ambiguous]
+        guessed = [first for first, ambiguous in orders if ambiguous]
+        self.day_first = known[0] if known else (guessed[0] if guessed else None)
+        if guessed and not known:
+            report.add_warning(row_index=-1, field_name=start_col or end_col, issue_type="AMBIGUOUS_DATE_ORDER",
+                               message=f"Dates could be read two ways; read as {'day' if guessed[0] else 'month'} first.")
+        # A duration column named in seconds or hours is converted to minutes.
+        unit_name = str(dur_col or "").lower()
+        duration_scale = 1 / 60 if "sec" in unit_name else 60 if re.search(r"hour|hrs?(?![a-z])", unit_name) else 1
+        if duration_scale != 1:
+            report.add_warning(row_index=-1, field_name=dur_col, issue_type="DURATION_UNIT",
+                               message=f"'{dur_col}' was converted to minutes from the unit in its name.")
+
+        for idx, row in zip(df.index, df.to_dict("records")):
+            row_dict = row
             raw_case = row.get(case_col)
             raw_act = row.get(activity_col)
 
@@ -415,7 +458,7 @@ class DataIngestionEngine:
             duration_min: Optional[float] = None
             if raw_dur is not None and not pd.isna(raw_dur):
                 try:
-                    duration_min = float(raw_dur)
+                    duration_min = float(raw_dur) * duration_scale
                 except (ValueError, TypeError):
                     duration_min = None
 
@@ -511,14 +554,15 @@ class DataIngestionEngine:
                 rejected_indices.append(idx)
                 continue
 
-            # 4. Duplicate Event Detection
-            dup_key = (case_id, activity, start_ts)
+            # 4. Duplicate Event Detection: only a row identical in every source column.
+            # The same operation can start twice at one moment (two workers, split quantity).
+            dup_key = tuple(str(value) for value in row_dict.values())
             if dup_key in seen_keys:
                 report.add_rejection(
                     row_index=idx,
                     field_name=None,
                     issue_type="DUPLICATE_RECORD",
-                    message=f"Duplicate event for order '{case_id}', activity '{activity}' at {start_ts}.",
+                    message=f"Exact copy of an earlier row for order '{case_id}', activity '{activity}' at {start_ts}.",
                     raw_data=row_dict,
                 )
                 rejected_indices.append(idx)

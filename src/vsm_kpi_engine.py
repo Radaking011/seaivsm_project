@@ -68,8 +68,8 @@ def check_geometric_overlap(
     valid: list[tuple[pd.Timestamp, pd.Timestamp]] = []
     for s, e in intervals:
         if pd.notna(s) and pd.notna(e):
-            s_ts = pd.to_datetime(s)
-            e_ts = pd.to_datetime(e)
+            s_ts = s if type(s) is pd.Timestamp else pd.to_datetime(s)
+            e_ts = e if type(e) is pd.Timestamp else pd.to_datetime(e)
             if e_ts >= s_ts:
                 valid.append((s_ts, e_ts))
 
@@ -110,8 +110,8 @@ def merge_event_intervals(
     for start, end in intervals:
         if pd.isna(start) or pd.isna(end):
             continue
-        start_ts = pd.to_datetime(start)
-        end_ts = pd.to_datetime(end)
+        start_ts = start if type(start) is pd.Timestamp else pd.to_datetime(start)
+        end_ts = end if type(end) is pd.Timestamp else pd.to_datetime(end)
         if end_ts >= start_ts:
             valid_intervals.append((start_ts, end_ts))
 
@@ -199,12 +199,19 @@ def calculate_order_vsm_kpis(
 
     results: list[dict[str, Any]] = []
 
-    for case_id, group in work_df.groupby("case_id", as_index=False, sort=False):
-        case_id_str = str(case_id[0] if isinstance(case_id, tuple) else case_id)
+    # One pass into plain dicts: slicing the DataFrame once per order is slow on
+    # large logs. Orders keep their first-seen order; blank ids are skipped.
+    orders: dict[Any, list[dict[str, Any]]] = {}
+    for record, known in zip(work_df.to_dict("records"), work_df["case_id"].notna()):
+        if known:
+            orders.setdefault(record["case_id"], []).append(record)
+
+    for case_id, rows in orders.items():
+        case_id_str = str(case_id)
 
         # 1. Product Family
-        if has_pf and pd.notna(group["product_family"].iloc[0]):
-            product_family = str(group["product_family"].iloc[0])
+        if has_pf and pd.notna(rows[0]["product_family"]):
+            product_family = str(rows[0]["product_family"])
         else:
             product_family = "UNKNOWN"
 
@@ -224,7 +231,7 @@ def calculate_order_vsm_kpis(
         # Order completion tracking
         all_events_completed = True
 
-        for _, row in group.iterrows():
+        for row in rows:
             st = row["start_time"]
             et = row["end_time"]
             dur = row["duration_minutes"]
@@ -284,8 +291,8 @@ def calculate_order_vsm_kpis(
                     rework_count += 1
 
         # 3. Order Completion Status
-        if has_order_status and pd.notna(group["order_status"].iloc[0]):
-            raw_order_status = str(group["order_status"].iloc[0]).strip().lower()
+        if has_order_status and pd.notna(rows[0]["order_status"]):
+            raw_order_status = str(rows[0]["order_status"]).strip().lower()
             order_status = raw_order_status
             is_order_completed = (order_status == "completed") and all_events_completed
         else:

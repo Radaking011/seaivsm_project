@@ -37,6 +37,7 @@ from src.ingestion import (
     ValidationSeverity,
     process_manufacturing_file,
 )
+from src.classification_benchmark import BASELINE_ID, load_pairs
 from src.value_classification import ValueClassificationEngine
 from src.vsm_generator import CurrentStateVSM, CurrentStateVSMGenerator
 from src.vsm_kpi_engine import calculate_order_vsm_kpis, calculate_plant_vsm_summary
@@ -52,6 +53,7 @@ logger = logging.getLogger(__name__)
 class DataProvenanceType(str, Enum):
     """Explicit scientific provenance categorization."""
     SYNTHETIC_BENCHMARK = "SYNTHETIC BENCHMARK"
+    INDEPENDENT_REVIEW = "INDEPENDENT_REVIEW_LABELS"
     SYNTHETIC_REFERENCE_LABELS = "SYNTHETIC REFERENCE LABELS"
     EXPERT_REVIEW_PENDING = "EXPERT REVIEW PENDING"
     INDEPENDENTLY_EXPERT_ANNOTATED = "INDEPENDENTLY EXPERT-ANNOTATED"
@@ -1380,43 +1382,23 @@ def run_complete_research_benchmark(
             warning_count=0, missing_value_count=0,
         )
 
-    # 2. Evaluate Classification against Synthetic Reference Labels (Pending Expert Review)
-    synthetic_ref_file = r_dir / "synthetic_reference_labels.csv"
-    if synthetic_ref_file.is_file():
-        syn_df = pd.read_csv(synthetic_ref_file)
-        engine = ValueClassificationEngine()
-        predicted_classes: List[str] = []
-        for _, row in syn_df.iterrows():
-            act = str(row["activity"])
-            ev = str(row.get("evidence_supporting_classification", "")).lower()
-            ctx = {
-                "customer_spec_verified": "customer" in ev or "drawing" in ev,
-                "setup_verified": "setup" in ev,
-                "store_issue_verified": "store" in ev,
-                "standard_burr_removal": "burr" in ev or "iso" in ev,
-                "standard_quality_gate": "quality" in ev or "plan" in ev,
-                "protective_packaging": "pack" in ev or "vci" in ev,
-                "dispatch_verified": "dispatch" in ev or "lading" in ev,
-                "sorting_containment": "sorting" in act.lower() or "sorting" in ev,
-                "is_repeated_operation": "repeat" in act.lower(),
-                "unplanned_repeat": "unplanned" in ev,
-            }
-            event_dict = {
-                "activity": act,
-                "start_time": "2026-02-10 08:00:00",
-                "end_time": "2026-02-10 08:30:00",
-                "duration_minutes": 30.0,
-            }
-            res = engine.evaluate_event(event_dict, ctx)
-            predicted_classes.append(res.value_classification)
-
+    # 2. Classification: only against independently reviewed labels, in their own file.
+    # The synthetic labels are not used: their evidence text states the expected answer.
+    predicted, reference = load_pairs(r_dir / "benchmark")
+    if reference:
         class_eval = evaluate_value_classification(
-            predicted_labels=predicted_classes,
-            ground_truth_labels=list(syn_df["expected_classification"]),
-            provenance=DataProvenanceType.SYNTHETIC_REFERENCE_LABELS.value,
-        )
+            predicted, reference, provenance=DataProvenanceType.INDEPENDENT_REVIEW.value)
+        class_eval.notes = f"{BASELINE_ID} against {len(reference)} independently reviewed labels."
     else:
         class_eval = evaluate_value_classification([], [])
+        # No score is not a score of zero.
+        class_eval.accuracy = class_eval.macro_f1 = class_eval.weighted_f1 = float("nan")
+        class_eval.known_accuracy_pct = class_eval.coverage_rate_pct = float("nan")
+        for scores in (class_eval.per_class_precision, class_eval.per_class_recall, class_eval.per_class_f1):
+            scores.update({key: float("nan") for key in scores})
+        class_eval.provenance = DataProvenanceType.INDEPENDENT_REVIEW.value
+        class_eval.notes = (f"NOT_EVALUATED: no independently reviewed reference labels. "
+                            f"Baseline to be scored: {BASELINE_ID}.")
 
     # 3. Evaluate KPIs and VSM Discovery across Benchmark Catalog
     gt_file = r_dir / "ground_truth_reference.json"
@@ -1630,6 +1612,11 @@ def export_research_evaluation_excel(
         "Ingestion Evaluation": pd.DataFrame([bundle.ingestion_metrics.to_dict()]),
         "Classification Confusion Matrix": bundle.classification_metrics.confusion_matrix,
         "Classification Metrics": pd.DataFrame(cls_metrics_rows),
+        "Classification Status": pd.DataFrame([{
+            "status": "EVALUATED" if bundle.classification_metrics.total_evaluated else "NOT_EVALUATED",
+            "items_scored": bundle.classification_metrics.total_evaluated,
+            "notes": bundle.classification_metrics.notes,
+        }]),
         "KPI Error Analysis": pd.DataFrame([it.to_dict() for it in bundle.kpi_evaluation.metrics.values()]) if bundle.kpi_evaluation.metrics else pd.DataFrame(),
         "VSM Benchmark Evaluations": pd.DataFrame([v.to_dict() for v in bundle.vsm_evaluations]) if bundle.vsm_evaluations else pd.DataFrame(),
         "Sensitivity Analysis": pd.DataFrame([s.to_dict() for s in bundle.sensitivity_records]) if bundle.sensitivity_records else pd.DataFrame(),

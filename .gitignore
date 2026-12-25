@@ -22,3 +22,8 @@ outputs/*
 runtime_diagnostic_*.txt
 reports/
 openspec/
+# React frontend
+frontend/node_modules/
+frontend/dist/
+# Local caches, temp files, app data and downloaded datasets
+.local/
