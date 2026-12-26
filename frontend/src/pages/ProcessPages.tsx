@@ -188,6 +188,13 @@ export default function ProcessPages(props: {
 }) {
   const { data, page } = props;
   const { operations, totals, history } = data.process!;
+  if (page === "insights" || page === "discovery")
+    return (
+      <div className="card empty">
+        <h2>This needs a production log</h2>
+        <p className="muted">Process discovery and bottleneck ranking are calculated from recorded events.</p>
+      </div>
+    );
   const known = operations.filter((o) => o.cycle_minutes != null).length;
 
   return (

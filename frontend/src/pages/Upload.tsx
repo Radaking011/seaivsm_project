@@ -37,6 +37,7 @@ export default function Upload(props: {
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [text, setText] = useState("");
 
   const run = async (task: () => Promise<void>) => {
     setWorking(true);
@@ -115,6 +116,28 @@ export default function Upload(props: {
     setFlow(next);
     if (next.steps.length) await analyseFlow(next);
   };
+
+  // A process written out in words: steps and stated times are read by rules on this computer.
+  const readText = () =>
+    run(async () => {
+      const found = await api<{ steps: { name: string; minutes: number | null; wait: number | null }[] }>(
+        "/text-process",
+        { text }
+      );
+      setFile(null);
+      setFound(null);
+      setPreview(null);
+      const next: Flow = {
+        source: "Typed process description",
+        steps: found.steps.map((s, i) => ({
+          ...toStep(s.name, i, s.minutes),
+          name: s.name,
+          wait: s.wait === null ? "" : String(s.wait),
+        })),
+      };
+      setFlow(next);
+      await analyseFlow(next);
+    });
 
   const choose = (chosen?: File) => {
     if (!chosen) return;
@@ -196,6 +219,20 @@ export default function Upload(props: {
       <button className="link" onClick={props.loadSample} disabled={props.busy}>
         Or load the built-in CNC sample dataset
       </button>
+      <details className="card">
+        <summary>Or describe the process in words</summary>
+        <textarea
+          rows={6}
+          value={text}
+          aria-label="Process description"
+          placeholder={"Cut the bar stock 5 min\nWait 30 min, then CNC turning takes 12 min\nInspect the part"}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <p className="muted">One step per line, or joined with "then". Only times you write are used.</p>
+        <button className="btn primary" onClick={readText} disabled={working || text.trim().length < 3}>
+          Read the steps
+        </button>
+      </details>
       {error && (
         <p className="error" role="alert">
           {error}

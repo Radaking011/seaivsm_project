@@ -16,7 +16,10 @@ export default function Exports() {
     <>
       <div className="page-title">
         <h1>Export</h1>
-        <a className="btn primary" href="/api/export.xlsx">
+        <a className="btn primary" href="/api/report.pdf">
+          <Download /> PDF report
+        </a>
+        <a className="btn" href="/api/export.xlsx">
           <Download /> Complete Excel workbook
         </a>
       </div>

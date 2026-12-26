@@ -193,5 +193,18 @@ def log_statistics(events: pd.DataFrame) -> dict:
     for item in variable[:5]:
         findings.append(f"{item['activity']} varies widely (CV {item['cv_pct']:.0f}%, n = {item['n']}). "
                         "Check mixed products, machines or interruptions before changing its standard time.")
-    return {"activities": activities, "test": test, "findings": findings,
+    # A control chart per operation, in time order, for those that take the most time.
+    charts = []
+    ordered = valid.sort_values("start_time", kind="stable") if "start_time" in valid else valid
+    for item in activities:
+        values = ordered.loc[ordered["activity"].astype(str) == item["activity"], "duration_minutes"].to_numpy(float)
+        if len(values) < MIN_CONTROL or np.ptp(values) == 0:
+            continue
+        chart = control_chart(values)
+        lag = np.corrcoef(values[:-1], values[1:])[0, 1] if np.ptp(values[:-1]) and np.ptp(values[1:]) else 0.0
+        chart["reliable"] = not abs(lag) > 0.5
+        charts.append({"activity": item["activity"], "n": len(values), "chart": chart})
+        if len(charts) == 6:
+            break
+    return {"charts": charts, "activities": activities, "test": test, "findings": findings,
             "caveats": ["These describe the recorded data. A difference or a large share is not proof of a cause."]}

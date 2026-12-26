@@ -3,7 +3,7 @@ import { Fragment, useRef, type MouseEvent } from "react";
 
 export type Page =
   | "home" | "upload" | "validation" | "stream" | "future" | "kpis" | "analytics"
-  | "research" | "diagrams" | "check" | "export" | "accounts";
+  | "insights" | "discovery" | "research" | "diagrams" | "check" | "export" | "accounts";
 export type NavItem = { id: Page; label: string; icon: LucideIcon };
 
 const GROW = 24; // extra size directly under the pointer (resting size comes from CSS)

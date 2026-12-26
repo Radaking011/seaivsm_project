@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart3, FileDown, FlaskConical, GitCompare, Home as HomeIcon, ShieldCheck, Sparkles,
+  Activity, BarChart3, FileDown, Lightbulb, Network, FlaskConical, GitCompare, Home as HomeIcon, ShieldCheck, Sparkles,
   Upload as UploadIcon, Users, Workflow,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -14,6 +14,8 @@ import Diagrams from "./pages/Diagrams";
 import Exports from "./pages/Exports";
 import Future, { type Simulation } from "./pages/Future";
 import Home from "./pages/Home";
+import Discovery from "./pages/Discovery";
+import Insights from "./pages/Insights";
 import Kpis from "./pages/Kpis";
 import ProcessPages from "./pages/ProcessPages";
 import Login from "./pages/Login";
@@ -30,7 +32,9 @@ const NAV: NavItem[] = [
   { id: "future", label: "Future state", icon: Sparkles },
   { id: "kpis", label: "KPIs", icon: BarChart3 },
   { id: "analytics", label: "Statistics and AI", icon: Activity },
+  { id: "insights", label: "Insights", icon: Lightbulb },
   { id: "research", label: "Research", icon: FlaskConical },
+  { id: "discovery", label: "Process discovery", icon: Network },
   { id: "check", label: "Process check", icon: GitCompare },
   { id: "export", label: "Export", icon: FileDown },
 ];
@@ -109,10 +113,10 @@ export default function App() {
   if (user === undefined) return <p className="loading">Loading…</p>;
   if (user === null) return <Login onSignedIn={setUser} />;
 
-  const needsData = ["validation", "stream", "future", "kpis", "check", "export", "analytics"].includes(page);
+  const needsData = ["validation", "stream", "future", "kpis", "check", "export", "analytics", "insights", "discovery"].includes(page);
   const needsValid = needsData && page !== "validation";
   // A document has no event log, so these screens show its operations instead.
-  const document_ = data?.kind === "process" && ["home", "validation", "stream", "future", "kpis", "check", "export"].includes(page);
+  const document_ = data?.kind === "process" && ["home", "validation", "stream", "future", "kpis", "check", "export", "insights", "discovery"].includes(page);
   const log = data?.kind === "log" ? data : null;
   // Readings have statistics and an export, but no process behind them.
   const readings = data?.kind === "measurement";
@@ -159,7 +163,7 @@ export default function App() {
               </button>
             </div>
           )}
-          {readings && data && ["home", "validation", "stream", "future", "kpis", "check"].includes(page) && (
+          {readings && data && ["home", "validation", "stream", "future", "kpis", "check", "insights", "discovery"].includes(page) && (
             <div className="card empty">
               <h2>This file holds readings, not a production log</h2>
               <p className="muted">A value stream needs an order and an operation for each row.</p>
@@ -181,6 +185,8 @@ export default function App() {
             <Future data={log} vsm={vsm} simulation={simulation} onSimulated={setSimulation} />
           )}
           {page === "export" && log?.ok && <Exports />}
+          {page === "insights" && log?.ok && <Insights key={log.filename} />}
+          {page === "discovery" && log?.ok && <Discovery key={log.filename} />}
           {page === "research" && <Research />}
           {page === "diagrams" && <Diagrams />}
           {page === "check" && log?.ok && <Conformance openUpload={() => go("upload")} />}

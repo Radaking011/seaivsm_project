@@ -10,3 +10,7 @@ pillow-heif>=0.18
 scipy>=1.11
 scikit-learn>=1.4
 shap>=0.45
+# Process discovery (AGPL-3.0), capacity simulation and PDF report
+pm4py>=2.7
+simpy>=4.1
+reportlab>=4

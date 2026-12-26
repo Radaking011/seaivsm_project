@@ -62,3 +62,19 @@ def test_process_flow_sheet_with_title_block_is_read_as_steps():
 def test_event_log_is_not_mistaken_for_a_step_sheet():
     log = [["case_id", "operation", "step no", "start_time"], ["A", "Cut", "1", "2026-01-01"], ["A", "Pack", "2", "2026-01-01"]]
     assert routing_steps(log) == []
+
+
+def test_a_long_pdf_table_is_read_past_the_picture_limit():
+    import io
+
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
+
+    from src.document_intake import MAX_PAGES, read_document
+
+    rows = [["order", "operation"]] + [[f"O{i}", "Cut"] for i in range(1500)]
+    buffer = io.BytesIO()
+    SimpleDocTemplate(buffer).build([Table(rows, repeatRows=1, style=TableStyle([("GRID", (0, 0), (-1, -1), 0.5, colors.black)]))])
+    found = read_document(buffer.getvalue(), "long.pdf")
+    assert len(found.pictures) == MAX_PAGES
+    assert sum(len(table) for _, table in found.tables) == 1500

@@ -238,6 +238,16 @@ function LogStatistics() {
           rows={found.activities}
         />
       </Card>
+      {found.charts?.map((c: any) => (
+        <Card title={`Control chart: ${c.activity} (minutes, n = ${c.n}, in time order)`} key={c.activity}>
+          <ControlChart chart={c.chart} name={c.activity} />
+          <p className="muted">
+            {c.chart.reliable
+              ? `${c.chart.out_of_control} points outside the limits ${num(c.chart.lower)} to ${num(c.chart.upper)}. Limits describe observed variation; they are not specification limits.`
+              : "No control limits: neighbouring values follow each other too closely for them to be valid."}
+          </p>
+        </Card>
+      ))}
       {found.test && (
         <Card title="Do operations differ?">
           <p>{found.test.test}</p>

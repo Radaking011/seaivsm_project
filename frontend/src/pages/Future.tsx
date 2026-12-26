@@ -1,12 +1,18 @@
-import { useEffect, useState } from "react";
+import { Triangle } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
 import { api, minutes, percent, type Analysis, type Vsm } from "../api";
+import CapacityCard from "../components/CapacityCard";
 import { autoColumns, Card, Table } from "../components/ui";
 
 export type Simulation = { result: any; takt_minutes: number | null; comparison: Record<string, any>[] };
 
+// Assumed percentage reductions: cycle and setup at bottleneck candidates, waiting everywhere.
+const LEVELS: Record<string, number> = { "Conservative (10%)": 10, "Moderate (20%)": 20, "Aggressive (35%)": 35 };
+
 const PRESETS = [
   "Scenario A: Kaizen Pacer Cycle-Time Reduction",
   "Scenario B: SMED & Logistics Buffer Compression",
+  ...Object.keys(LEVELS),
   "Custom Scenario",
 ];
 
@@ -41,14 +47,20 @@ export default function Future(props: {
     if (!vsm) return;
     const a = preset === PRESETS[0];
     const b = preset === PRESETS[1];
+    const level = LEVELS[preset] ?? 0;
     setName(preset);
     setProcess(
       vsm.nodes.map((n) => ({
-        cycle: a && n.is_bottleneck_candidate ? 20 : 0,
-        setup: b && (n.setup_time_minutes != null || n.activity.toLowerCase().includes("setup")) ? 50 : 0,
+        cycle: a && n.is_bottleneck_candidate ? 20 : n.is_bottleneck_candidate ? level : 0,
+        setup:
+          b && (n.setup_time_minutes != null || n.activity.toLowerCase().includes("setup"))
+            ? 50
+            : n.is_bottleneck_candidate
+              ? level
+              : 0,
       }))
     );
-    setGaps(vsm.transitions.map(() => (b ? 40 : 0)));
+    setGaps(vsm.transitions.map(() => (b ? 40 : level)));
   }, [preset, vsm]);
 
   if (!vsm) return <p className="muted">Building the current-state baseline…</p>;
@@ -164,6 +176,30 @@ export default function Future(props: {
       </button>
       {simulation && (
         <>
+          <Card title={`Proposed future-state map: ${simulation.result.scenario_name} (simulated)`}>
+            <div className="flow">
+              {simulation.result.nodes.map((n: any, i: number) => (
+                <Fragment key={n.step_index}>
+                  <article className={`process ${n.is_bottleneck_candidate ? "hot" : ""}`}>
+                    <header>{n.activity}</header>
+                    <dl>
+                      <dt>Now</dt>
+                      <dd>{minutes(n.baseline_processing_time)}</dd>
+                      <dt>Future</dt>
+                      <dd>{minutes(n.simulated_processing_time)}</dd>
+                    </dl>
+                    {n.is_bottleneck_candidate && <small>Bottleneck candidate</small>}
+                  </article>
+                  {i < simulation.result.transitions.length && (
+                    <div className="wait" title="Simulated waiting before the next step">
+                      <Triangle />
+                      <span>{minutes(simulation.result.transitions[i].simulated_waiting_time_minutes)}</span>
+                    </div>
+                  )}
+                </Fragment>
+              ))}
+            </div>
+          </Card>
           <Card title={`Simulated flow: ${simulation.result.scenario_name}`}>
             <Table
               columns={[
@@ -194,6 +230,7 @@ export default function Future(props: {
           <p className="muted">{simulation.result.assumptions_and_limitations.join(" · ")}</p>
         </>
       )}
+      <CapacityCard />
     </>
   );
 }

@@ -319,6 +319,18 @@ def export_frames(session: AuthenticatedSession) -> dict[str, pd.DataFrame]:
         frames["shap_examples"] = pd.DataFrame(
             [{**{k: e[k] for k in ("order", "operation", "actual", "predicted", "base")}, **c}
              for e in learned["examples"] for c in e["contributions"]])
+    if events is not None and not events.empty:
+        from api.insights import insights_of  # imported here: that module imports this one
+        found = insights_of(entry)
+        frames["bottleneck_ranking"] = pd.DataFrame(found["ranking"])
+        frames["recommendations"] = pd.DataFrame(found["recommendations"])
+        frames["ontology_mapping"] = pd.DataFrame(found["ontology"])
+    if entry.get("discovery"):
+        frames["process_discovery"] = pd.DataFrame(entry["discovery"]["models"])
+        frames["process_variants"] = pd.DataFrame(entry["discovery"]["variants"])
+    if entry.get("capacity"):
+        frames["capacity_simulation"] = pd.DataFrame(
+            [{"scenario": s["name"], **row} for s in entry["capacity"]["scenarios"] for row in s["steps"]])
     changes = history_frame(entry)
     if not changes.empty:
         frames["classification_history"] = changes

@@ -24,6 +24,7 @@ IMAGE_SUFFIXES = {
 }
 DOCUMENT_SUFFIXES = {".pdf", ".docx"}
 MAX_PAGES = 30
+MAX_TABLE_PAGES = 400
 MAX_SIDE = 4000  # pixels; keeps pictures inside the flowchart reader's limits
 MAX_UNPACKED_BYTES = 200 * 1024 * 1024
 
@@ -183,8 +184,13 @@ def _read_pdf(data: bytes) -> Intake:
     merged: list[list] = []  # [first page, last page, rows]
     texts: list[list[str]] = []
     with pdfplumber.open(io.BytesIO(data)) as pdf:
-        for number, page in enumerate(pdf.pages[:MAX_PAGES]):
-            result.pictures.append(Picture(f"Page {number + 1}", lambda n=number: render(n)))
+        # A table is read in full or not at all: a cut-off log would give wrong results without a sign.
+        if len(pdf.pages) > MAX_TABLE_PAGES:
+            raise IntakeError(f"This PDF has {len(pdf.pages)} pages; up to {MAX_TABLE_PAGES} can be read. "
+                              "Upload the data as CSV or Excel.")
+        for number, page in enumerate(pdf.pages):
+            if number < MAX_PAGES:  # only these are offered as flowchart pictures
+                result.pictures.append(Picture(f"Page {number + 1}", lambda n=number: render(n)))
             texts.append((page.extract_text() or "").splitlines())
             for rows in page.extract_tables():
                 previous = merged[-1] if merged else None

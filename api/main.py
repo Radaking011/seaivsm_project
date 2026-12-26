@@ -5,6 +5,7 @@ and Streamlit interfaces report the same numbers. Bind to 127.0.0.1 only.
 """
 
 import io
+import hashlib
 import json
 import math
 import threading
@@ -23,6 +24,7 @@ from pydantic import BaseModel
 
 from src.auth import AuthError, AuthService, AuthenticatedSession, RateLimitError
 from src import correction_log, statistics_engine
+from src import audit_log
 from src.process_definition import steps_from_times
 from src.column_intelligence import suggest
 from src.tabular_reader import read_table
@@ -210,6 +212,7 @@ def analyse(session: AuthenticatedSession, data: bytes, filename: str, mapping: 
         correction_log.record(HISTORY_PATH, filename, session.username,
                               {a: c for a, c in classes.items() if a in baseline}, baseline)
     entry = _analyses[session.user_id] = {"filename": filename, "results": results, "synthetic": synthetic}
+    audit_log.record(HISTORY_PATH, session.username, "Analyse log", filename, hashlib.sha256(data).hexdigest()[:16])
     return current_payload(entry)
 
 
@@ -356,6 +359,7 @@ def measure(
         raise HTTPException(422, f"Could not analyse the file: {exc}") from exc
     result["caveats"] = notes + result["caveats"]
     entry = _analyses[session.user_id] = {"filename": filename, "measurement": result}
+    audit_log.record(HISTORY_PATH, session.username, "Analyse readings", filename, hashlib.sha256(data).hexdigest()[:16])
     return current_payload(entry)
 
 
@@ -418,8 +422,10 @@ def vsm(family: str = "ALL", order: str = "ALL", session: AuthenticatedSession =
 
 
 from api.extra import drafts, router  # noqa: E402  (needs the helpers above)
+from api.insights import router as insights_router  # noqa: E402
 
 app.include_router(router)
+app.include_router(insights_router)
 
 
 if DIST_DIR.is_dir():
